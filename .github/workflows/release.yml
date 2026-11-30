@@ -1,0 +1,39 @@
+# A tag vX.Y.Z publishes that version to npm. Trusted publishing: npm takes
+# this workflow's OIDC token instead of a secret (set it up once on
+# npmjs.com → the package → Settings → Trusted publishing: GitHub Actions,
+# repository streamfarm/nodejs-sdk, workflow release.yml), and the package
+# gets a provenance statement.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or newer.
+      - run: npm install -g npm@^11.5.1
+      - run: npm ci
+      - name: The tag is the package's version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "The tag $GITHUB_REF_NAME is not package.json's version v$version" >&2
+            exit 1
+          fi
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run check:package
+      - run: npm publish

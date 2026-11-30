@@ -1,0 +1,84 @@
+import { WaitTimeoutError } from '../errors.js';
+import { segment, sleep, type RequestOptions } from '../http.js';
+import { paginate } from '../pagination.js';
+import type {
+  Credentials,
+  Page,
+  Stream,
+  StreamCreateParams,
+  StreamListParams,
+  StreamUpdateParams,
+} from '../types.js';
+import { Resource } from './base.js';
+
+export interface WaitUntilLiveOptions {
+  /** How long to wait, ms; 5 minutes by default. */
+  timeout?: number;
+  /** How often to look, ms; 5 seconds by default. */
+  interval?: number;
+  signal?: AbortSignal;
+}
+
+/** The account's streams. */
+export class Streams extends Resource {
+  /** A page of the streams the key reaches, newest first (`streams:read`). */
+  async list(params: StreamListParams = {}, options?: RequestOptions): Promise<Page<Stream>> {
+    const { page, size, search } = params;
+    return this.transport.request({ method: 'GET', path: '/streams', query: { page, size, search } }, options);
+  }
+
+  /** Every stream the key reaches, page after page: `for await (const stream of sf.streams.all())`. */
+  all(params: Omit<StreamListParams, 'page'> = {}, options?: RequestOptions): AsyncGenerator<Stream, void, undefined> {
+    return paginate((page) => this.list({ ...params, page }, options));
+  }
+
+  /** Makes a stream (`streams:write`; not with a key limited to some streams). */
+  async create(params: StreamCreateParams, options?: RequestOptions): Promise<Stream> {
+    return this.item({ method: 'POST', path: '/streams', body: params }, options);
+  }
+
+  /** The stream: settings, whether it is live, its limits and figures (`streams:read`). */
+  async get(streamId: string, options?: RequestOptions): Promise<Stream> {
+    return this.item({ method: 'GET', path: `/streams/${segment(streamId, 'streamId')}` }, options);
+  }
+
+  /** Changes the given fields only (`streams:write`). The region doesn't change. */
+  async update(streamId: string, params: StreamUpdateParams, options?: RequestOptions): Promise<Stream> {
+    return this.item({ method: 'PATCH', path: `/streams/${segment(streamId, 'streamId')}`, body: params }, options);
+  }
+
+  /** Deletes the stream, stopping its broadcast (`streams:write`). */
+  async delete(streamId: string, options?: RequestOptions): Promise<void> {
+    return this.none({ method: 'DELETE', path: `/streams/${segment(streamId, 'streamId')}` }, options);
+  }
+
+  /** Makes a stream frozen past the tariff's the active one (`streams:write`). */
+  async activate(streamId: string, options?: RequestOptions): Promise<Stream> {
+    return this.item({ method: 'POST', path: `/streams/${segment(streamId, 'streamId')}/activate` }, options);
+  }
+
+  /**
+   * What an encoder publishes with: the RTMP server and key, and WHIP's
+   * address and token (`streams:credentials`). With them one broadcasts as
+   * the owner: keep them secret.
+   */
+  async credentials(streamId: string, options?: RequestOptions): Promise<Credentials> {
+    return this.item({ method: 'GET', path: `/streams/${segment(streamId, 'streamId')}/credentials` }, options);
+  }
+
+  /**
+   * Waits until the encoder publishes to the stream (`live`) and returns
+   * it; WaitTimeoutError if it doesn't in time (`streams:read`).
+   */
+  async waitUntilLive(streamId: string, options: WaitUntilLiveOptions = {}): Promise<Stream> {
+    const { timeout = 300_000, interval = 5_000, signal } = options;
+    const deadline = Date.now() + timeout;
+    for (;;) {
+      const stream = await this.get(streamId, { signal });
+      if (stream.live) return stream;
+      const left = deadline - Date.now();
+      if (left <= 0) throw new WaitTimeoutError(`The stream didn't go live within ${timeout} ms`);
+      await sleep(Math.min(interval, left), signal);
+    }
+  }
+}

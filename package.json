@@ -1,0 +1,78 @@
+{
+  "name": "@streamfarm/sdk",
+  "version": "0.1.0",
+  "description": "Библиотека для публичного API StreamFarm: трансляции, площадки, реклама, чат и студия из Node.js",
+  "license": "MIT",
+  "author": "StreamFarm",
+  "homepage": "https://github.com/streamfarm/nodejs-sdk#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/streamfarm/nodejs-sdk.git"
+  },
+  "bugs": "https://github.com/streamfarm/nodejs-sdk/issues",
+  "keywords": [
+    "streamfarm",
+    "restream",
+    "multistream",
+    "live-streaming",
+    "rtmp",
+    "api",
+    "sdk"
+  ],
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json && tsc -p tsconfig.cjs.json && node scripts/cjs-package.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:live": "vitest run --config vitest.live.config.ts",
+    "spec:update": "node scripts/spec.mjs update && npm run spec:types",
+    "spec:types": "openapi-typescript spec/openapi.json -o src/generated/openapi.ts && node scripts/spec.mjs banner",
+    "spec:check": "node scripts/spec.mjs check",
+    "check:package": "npm run build && publint && attw --pack . --profile node16",
+    "prepublishOnly": "npm run build"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^20.19.43",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "eslint": "^9.39.5",
+    "openapi-typescript": "^7.13.0",
+    "publint": "^0.3.25",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^4.1.12"
+  }
+}

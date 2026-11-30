@@ -1,0 +1,22 @@
+# Once a week: does the live API still match spec/openapi.json? A failure
+# means the API has something the SDK doesn't know yet (or lost something):
+# run `npm run spec:update` and bring the SDK up to it.
+name: API spec
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm run spec:check
