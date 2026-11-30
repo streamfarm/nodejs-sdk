@@ -3,7 +3,7 @@
   "info": {
     "title": "StreamFarm API",
     "version": "1.0.0",
-    "description": "Управление трансляциями, площадками, рекламой и чатом StreamFarm из ваших программ.\n\n## Доступ\n\nКаждый запрос — с ключом в заголовке `Authorization: Bearer sf_<keyId>_<secret>`. Ключи создаются в личном кабинете: **Настройки → API-ключи**. Секрет ключа показывается один раз; если он потерялся или попал к чужим, отзовите ключ и создайте новый.\n\nУ аккаунта до 10 ключей; у каждого свои права, срок и, если нужно, список трансляций, к которым он допущен. В статистике кабинета видно, сколько запросов сделал каждый ключ, к каким операциям и сколько из них с ошибкой или сверх лимита. Ключ не управляет аккаунтом: паролем, подключениями соцсетей и другими ключами. API рассчитан на серверы и скрипты: не встраивайте ключ в страницы и приложения, которые попадают к пользователям.\n\nЗапросы можно отправлять прямо отсюда: вставьте ключ в блок авторизации у любой операции. Ключ остаётся в этой вкладке и уходит только на этот API.\n\n## Права\n\n| Право | Что даёт |\n|---|---|\n| `streams:read` | Видеть трансляции, идёт ли эфир, его время, лимит и показатели, статистику и историю эфиров. |\n| `streams:write` | Создавать, менять и удалять трансляции. |\n| `streams:credentials` | Получать адрес и ключ для энкодера (RTMP и WebRTC): с ними можно вести эфир от имени владельца. |\n| `platforms:read` | Видеть площадки трансляций и их состояние (без ключей). |\n| `platforms:write` | Добавлять, менять, включать, выключать и удалять площадки. |\n| `ads:read` | Видеть рекламу трансляций и что сейчас в оверлее. |\n| `ads:write` | Добавлять, менять и удалять рекламу. |\n| `overlay:write` | Показывать и скрывать рекламу в эфире. |\n| `comments:read` | Читать комментарии зрителей. |\n| `comments:moderate` | Удалять комментарии и блокировать их авторов на площадках. |\n| `connections:read` | Видеть, какие соцсети подключены к аккаунту (без токенов). |\n| `studio:read` | Видеть, кто в комнате студии (в кадре и в закулисье), и ссылки-приглашения гостей — без самих ссылок: по ссылке входят в комнату. |\n| `studio:write` | Приглашать гостей в студию и видеть сами ссылки, отзывать их, удалять гостей из комнаты и получать токен ведущего: с ним можно пускать людей в эфир. |\n| `billing:read` | Видеть тариф аккаунта: опции, лимиты и сколько из них занято, до какого числа оплачен, что продаётся. |\n\nТрансляция вне списка ключа отвечает так же, как несуществующая: `404`.\n\n## Ответы и ошибки\n\nОтветы — JSON: объект в `item`, список в `items` (у трансляций и истории эфиров — с `pagination`); удаление — `204` без тела. Время — ISO 8601 в UTC, id — UUID. Ошибка — `{ \"error\": { \"code\", \"message\", \"details\"? } }`:\n\n| Код | HTTP | Причина |\n|---|---|---|\n| `bad_request` | 400 | Тело, параметр или id не прошли проверку; `details` говорит, где. |\n| `unauthorized` | 401 | Нет ключа, ключ неверный, отозван или истёк. |\n| `insufficient_scope` | 403 | Ключу не хватает права; `details.required` — каких. |\n| `forbidden` | 403 | Ключ, ограниченный трансляциями, не может создавать новые. |\n| `not_found` | 404 | Объекта нет, он чужой или вне трансляций ключа. |\n| `conflict` | 409 | У трансляции уже есть такая площадка; другая реклама вышла в эфир в тот же момент. |\n| `connection_required` | 409 | Площадке нужна подключённая в кабинете соцсеть или сохранённый ключ; `details.type` — какая. |\n| `stream_not_live` | 409 | Рекламу можно показать только в идущем эфире. |\n| `stream_not_deployed` | 409 | Трансляция ещё ни разу не выходила в эфир. |\n| `stream_not_transcoded` | 409 | Оверлей есть только у транскодируемых трансляций. |\n| `paid_promotion_off` | 409 | У трансляции выключена «Реклама от спонсоров» (`hasPaidPromotion`): без неё рекламу в эфир не вывести. |\n| `ad_on_air` | 409 | Рекламу в эфире нельзя удалить: сначала скройте её. |\n| `plan_limit` | 403 | Достигнут лимит тарифа аккаунта или в тарифе нет нужной опции. `details.limit` — что именно: `streams` — трансляций в аккаунте, `platforms` — включённых площадок у трансляции, `ads` — реклама и оверлей без опции «Реклама», `studio_guests` — гости студии без опции «Студия», `chat` — единый чат без тарифа Pro. У лимитов `details.max` — сколько можно, `details.current` — сколько уже есть. `details.plan` — тариф аккаунта (`free`, `pro`), когда тарифы включены. |\n| `ad_incomplete` | 422 | У рекламы нет рекламодателя или ERID (38-ФЗ). |\n| `ad_text_too_long` | 422 | Название или строка «Реклама. <рекламодатель>. ERID: <erid>» не помещается в одну строку кадра. |\n| `rate_limited` | 429 | Превышен лимит запросов; `Retry-After` — через сколько секунд можно снова. |\n| `internal_error` | 500 | Ошибка на нашей стороне; подробности в журнале, по заголовку `X-Correlation-Id`. |\n| `not_supported` | 422 | Площадка комментария этого не позволяет (VK Видео Live, OK, Rutube — ничего; ВК — только удалить), у комментария нет id на площадке или это сам автор трансляции. |\n| `core_unavailable` | 502 | Медиасервер региона не ответил. |\n| `platform_quota_exceeded` | 502 | У площадки кончилась суточная квота (YouTube: 10 000 единиц в день на всё приложение) или дневная доля аккаунта на YouTube (100 удалений и 20 блокировок в день); комментарий на площадке не удалён, автор не заблокирован. `details.platformMessage` — ответ площадки. |\n| `platform_reconnect_required` | 502 | Площадка не приняла доступ аккаунта: переподключите соцсеть в кабинете (Twitch, подключённому до 2.7.0, не хватает прав на модерацию). |\n| `platform_rate_limited` | 502 | Площадка просит подождать: слишком много запросов. |\n| `platform_refused` | 502 | Площадка отказала: сообщение уже удалено или слишком старое (Twitch — старше 6 часов), автора нельзя заблокировать (модератор, владелец канала), бот Telegram не администратор. `details.platformMessage` — ответ площадки. |\n| `platform_unavailable` | 502 | Площадка не ответила. |\n| `studio_unavailable` | 409 | Регион трансляции не принимает гостей студии: эфир из браузера там выключен или у региона нет сервера комнат. |\n| `invite_limit` | 409 | У трансляции 20 действующих ссылок-приглашений: сначала отзовите одну. |\n| `studio_server_unavailable` | 502 | Сервер комнат студии не ответил или отказал. |\n\n## Лимиты\n\nНа ключ — до 120 запросов в минуту. В каждом ответе: `X-RateLimit-Limit`, `X-RateLimit-Remaining` и `X-RateLimit-Reset` (секунд до сброса); сверх лимита — `429` с `Retry-After`. Каждый ответ несёт `X-Correlation-Id`: назовите его, если пишете в поддержку.\n\n## Библиотеки\n\nГотовые клиенты этого API — с типами, повторами при сбоях, перебором страниц и слежением за чатом:\n\n- **Node.js и TypeScript**: `npm install @streamfarm/sdk` — [github.com/streamfarm/nodejs-sdk](https://github.com/streamfarm/nodejs-sdk);\n- **PHP**: `composer require streamfarm/sdk` — [github.com/streamfarm/php-sdk](https://github.com/streamfarm/php-sdk).",
+    "description": "Управление трансляциями, площадками, рекламой и чатом StreamFarm из ваших программ.\n\n## Библиотеки\n\nГотовые клиенты этого API — с типами, повторами при сбоях, перебором страниц и слежением за чатом. У каждой операции ниже есть пример её вызова в обеих.\n\n| Язык | Установка | Код и документация |\n|---|---|---|\n| Node.js и TypeScript | `npm install @streamfarm/sdk` | [github.com/streamfarm/nodejs-sdk](https://github.com/streamfarm/nodejs-sdk) · [npm](https://www.npmjs.com/package/@streamfarm/sdk) |\n| PHP 8.1+ | `composer require streamfarm/sdk` | [github.com/streamfarm/php-sdk](https://github.com/streamfarm/php-sdk) · [Packagist](https://packagist.org/packages/streamfarm/sdk) |\n\n## Доступ\n\nКаждый запрос — с ключом в заголовке `Authorization: Bearer sf_<keyId>_<secret>`. Ключи создаются в личном кабинете: **Настройки → API-ключи**. Секрет ключа показывается один раз; если он потерялся или попал к чужим, отзовите ключ и создайте новый.\n\nУ аккаунта до 10 ключей; у каждого свои права, срок и, если нужно, список трансляций, к которым он допущен. В статистике кабинета видно, сколько запросов сделал каждый ключ, к каким операциям и сколько из них с ошибкой или сверх лимита. Ключ не управляет аккаунтом: паролем, подключениями соцсетей и другими ключами. API рассчитан на серверы и скрипты: не встраивайте ключ в страницы и приложения, которые попадают к пользователям.\n\nЗапросы можно отправлять прямо отсюда: вставьте ключ в блок авторизации у любой операции. Ключ остаётся в этой вкладке и уходит только на этот API.\n\n## Права\n\n| Право | Что даёт |\n|---|---|\n| `streams:read` | Видеть трансляции, идёт ли эфир, его время, лимит и показатели, статистику и историю эфиров. |\n| `streams:write` | Создавать, менять и удалять трансляции. |\n| `streams:credentials` | Получать адрес и ключ для энкодера (RTMP и WebRTC): с ними можно вести эфир от имени владельца. |\n| `platforms:read` | Видеть площадки трансляций и их состояние (без ключей). |\n| `platforms:write` | Добавлять, менять, включать, выключать и удалять площадки. |\n| `ads:read` | Видеть рекламу трансляций и что сейчас в оверлее. |\n| `ads:write` | Добавлять, менять и удалять рекламу. |\n| `overlay:write` | Показывать и скрывать рекламу в эфире. |\n| `comments:read` | Читать комментарии зрителей. |\n| `comments:moderate` | Удалять комментарии и блокировать их авторов на площадках. |\n| `connections:read` | Видеть, какие соцсети подключены к аккаунту (без токенов). |\n| `studio:read` | Видеть, кто в комнате студии (в кадре и в закулисье), и ссылки-приглашения гостей — без самих ссылок: по ссылке входят в комнату. |\n| `studio:write` | Приглашать гостей в студию и видеть сами ссылки, отзывать их, удалять гостей из комнаты и получать токен ведущего: с ним можно пускать людей в эфир. |\n| `billing:read` | Видеть тариф аккаунта: опции, лимиты и сколько из них занято, до какого числа оплачен, что продаётся. |\n\nТрансляция вне списка ключа отвечает так же, как несуществующая: `404`.\n\n## Ответы и ошибки\n\nОтветы — JSON: объект в `item`, список в `items` (у трансляций и истории эфиров — с `pagination`); удаление — `204` без тела. Время — ISO 8601 в UTC, id — UUID. Ошибка — `{ \"error\": { \"code\", \"message\", \"details\"? } }`:\n\n| Код | HTTP | Причина |\n|---|---|---|\n| `bad_request` | 400 | Тело, параметр или id не прошли проверку; `details` говорит, где. |\n| `unauthorized` | 401 | Нет ключа, ключ неверный, отозван или истёк. |\n| `insufficient_scope` | 403 | Ключу не хватает права; `details.required` — каких. |\n| `forbidden` | 403 | Ключ, ограниченный трансляциями, не может создавать новые. |\n| `not_found` | 404 | Объекта нет, он чужой или вне трансляций ключа. |\n| `conflict` | 409 | У трансляции уже есть такая площадка; другая реклама вышла в эфир в тот же момент. |\n| `connection_required` | 409 | Площадке нужна подключённая в кабинете соцсеть или сохранённый ключ; `details.type` — какая. |\n| `stream_not_live` | 409 | Рекламу можно показать только в идущем эфире. |\n| `stream_not_deployed` | 409 | Трансляция ещё ни разу не выходила в эфир. |\n| `stream_not_transcoded` | 409 | Оверлей есть только у транскодируемых трансляций. |\n| `paid_promotion_off` | 409 | У трансляции выключена «Реклама от спонсоров» (`hasPaidPromotion`): без неё рекламу в эфир не вывести. |\n| `ad_on_air` | 409 | Рекламу в эфире нельзя удалить: сначала скройте её. |\n| `plan_limit` | 403 | Достигнут лимит тарифа аккаунта или в тарифе нет нужной опции. `details.limit` — что именно: `streams` — трансляций в аккаунте, `platforms` — включённых площадок у трансляции, `ads` — реклама и оверлей без опции «Реклама», `studio_guests` — гости студии без опции «Студия», `chat` — единый чат без тарифа Pro. У лимитов `details.max` — сколько можно, `details.current` — сколько уже есть. `details.plan` — тариф аккаунта (`free`, `pro`), когда тарифы включены. |\n| `ad_incomplete` | 422 | У рекламы нет рекламодателя или ERID (38-ФЗ). |\n| `ad_text_too_long` | 422 | Название или строка «Реклама. <рекламодатель>. ERID: <erid>» не помещается в одну строку кадра. |\n| `rate_limited` | 429 | Превышен лимит запросов; `Retry-After` — через сколько секунд можно снова. |\n| `internal_error` | 500 | Ошибка на нашей стороне; подробности в журнале, по заголовку `X-Correlation-Id`. |\n| `not_supported` | 422 | Площадка комментария этого не позволяет (VK Видео Live, OK, Rutube — ничего; ВК — только удалить), у комментария нет id на площадке или это сам автор трансляции. |\n| `core_unavailable` | 502 | Медиасервер региона не ответил. |\n| `platform_quota_exceeded` | 502 | У площадки кончилась суточная квота (YouTube: 10 000 единиц в день на всё приложение) или дневная доля аккаунта на YouTube (100 удалений и 20 блокировок в день); комментарий на площадке не удалён, автор не заблокирован. `details.platformMessage` — ответ площадки. |\n| `platform_reconnect_required` | 502 | Площадка не приняла доступ аккаунта: переподключите соцсеть в кабинете (Twitch, подключённому до 2.7.0, не хватает прав на модерацию). |\n| `platform_rate_limited` | 502 | Площадка просит подождать: слишком много запросов. |\n| `platform_refused` | 502 | Площадка отказала: сообщение уже удалено или слишком старое (Twitch — старше 6 часов), автора нельзя заблокировать (модератор, владелец канала), бот Telegram не администратор. `details.platformMessage` — ответ площадки. |\n| `platform_unavailable` | 502 | Площадка не ответила. |\n| `studio_unavailable` | 409 | Регион трансляции не принимает гостей студии: эфир из браузера там выключен или у региона нет сервера комнат. |\n| `invite_limit` | 409 | У трансляции 20 действующих ссылок-приглашений: сначала отзовите одну. |\n| `studio_server_unavailable` | 502 | Сервер комнат студии не ответил или отказал. |\n\n## Лимиты\n\nНа ключ — до 120 запросов в минуту. В каждом ответе: `X-RateLimit-Limit`, `X-RateLimit-Remaining` и `X-RateLimit-Reset` (секунд до сброса); сверх лимита — `429` с `Retry-After`. Каждый ответ несёт `X-Correlation-Id`: назовите его, если пишете в поддержку.",
     "x-scopes": {
       "streams:read": "Видеть трансляции, идёт ли эфир, его время, лимит и показатели, статистику и историю эфиров.",
       "streams:write": "Создавать, менять и удалять трансляции.",
@@ -221,6 +221,18 @@
         "summary": "Ключ запроса",
         "description": "**Любой ключ.**\n\nИмя, права и трансляции ключа, с которым сделан запрос: удобно проверить ключ.",
         "x-required-scope": null,
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst key = await sf.keyInfo();\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$key = $sf->keyInfo();\n"
+          }
+        ],
         "parameters": [],
         "responses": {
           "200": {
@@ -263,6 +275,18 @@
         "summary": "Регионы",
         "description": "**Любой ключ.**\n\nСерверы приёма потока, в которых можно создать трансляцию. Ближе к стримеру тот регион, до которого меньше задержка `https://{domain}/ping`: кабинет по умолчанию выбирает его.",
         "x-required-scope": null,
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst regions = await sf.regions.list();\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$regions = $sf->regions->list();\n"
+          }
+        ],
         "parameters": [],
         "responses": {
           "200": {
@@ -319,6 +343,18 @@
         "summary": "Подключённые соцсети",
         "description": "**Право:** `connections:read`\n\nКакие соцсети подключены в кабинете: к ним можно добавлять площадки без сервера и ключа. Подключить соцсеть можно только в кабинете. Соцсеть, доступ к которой отозван на её стороне (YouTube — в аккаунте Google, Twitch, VK, VK Видео Live, OK, GoodGame — в их настройках), неделю остаётся в списке с `connected: false`, затем пропадает, а её данные в аккаунте удаляются (см. «Добавить площадку»).",
         "x-required-scope": "connections:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst connections = await sf.connections.list();\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$connections = $sf->connections->list();\n"
+          }
+        ],
         "parameters": [],
         "responses": {
           "200": {
@@ -375,6 +411,18 @@
         "summary": "Список трансляций",
         "description": "**Право:** `streams:read`\n\nТрансляции аккаунта (у ключа с ограничением — только его), новые сначала.",
         "x-required-scope": "streams:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst { items, pagination } = await sf.streams.list({ page: 1, size: 20 });\n// Все страницы подряд: for await (const stream of sf.streams.all()) { … }\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$page = $sf->streams->list(page: 1, size: 20);\n// Все страницы подряд: foreach ($sf->streams->all() as $stream) { … }\n"
+          }
+        ],
         "parameters": [
           {
             "name": "page",
@@ -512,6 +560,18 @@
         "summary": "Создать трансляцию",
         "description": "**Право:** `streams:write`\n\nТранскодирование и запись для перемотки — как у региона. Ключ, ограниченный трансляциями, создавать не может (403 `forbidden`). Трансляций в аккаунте — не больше, чем позволяет его тариф (403 `plan_limit`). Адрес и ключ для энкодера — в `GET /streams/{streamId}/credentials`.",
         "x-required-scope": "streams:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst stream = await sf.streams.create({\n  name: 'Вечерний стрим',\n  regionUuid: 'b7d0c4f2-1e9a-4c55-8f3e-2a6d9b1c0e44',\n  category: 'gaming',\n  enableComments: true,\n});\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$stream = $sf->streams->create([\n    'name' => 'Вечерний стрим',\n    'regionUuid' => 'b7d0c4f2-1e9a-4c55-8f3e-2a6d9b1c0e44',\n    'category' => 'gaming',\n    'enableComments' => true,\n]);\n"
+          }
+        ],
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -684,6 +744,18 @@
         "summary": "Трансляция",
         "description": "**Право:** `streams:read`\n\nТрансляция, идёт ли эфир, его сессия, лимит и показатели.",
         "x-required-scope": "streams:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst stream = await sf.streams.get('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$stream = $sf->streams->get('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -790,6 +862,18 @@
         "summary": "Изменить трансляцию",
         "description": "**Право:** `streams:write`\n\nУже созданная на площадке трансляция сохранит прежнее название до следующего эфира. `transcodeRequested` («Реклама в этой трансляции») включается только с опцией «Реклама» (403 `plan_limit`, `details.limit: ads`) и действует со следующего эфира.",
         "x-required-scope": "streams:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst stream = await sf.streams.update('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', {\n  name: 'Ночной стрим',\n});\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$stream = $sf->streams->update('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', [\n    'name' => 'Ночной стрим',\n]);\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -960,6 +1044,18 @@
         "summary": "Удалить трансляцию",
         "description": "**Право:** `streams:write`\n\nИдущий эфир останавливается на площадках, затем трансляция удаляется со всеми площадками, рекламой и комментариями.",
         "x-required-scope": "streams:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nawait sf.streams.delete('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$sf->streams->delete('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -1003,6 +1099,18 @@
         "summary": "Сделать активной",
         "description": "**Право:** `streams:write`\n\nЗамороженная трансляция (`frozen`: после перехода на тариф с меньшим числом трансляций) становится активной. Если места в тарифе нет, замораживается другая — та, что дольше всех не выходила в эфир. Идущий эфир это не прерывает. Активная трансляция — ничего не меняется. Ключ, которому доступны не все трансляции, не может заморозить недоступную ему: 409 `freezes_other_stream`.",
         "x-required-scope": "streams:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst stream = await sf.streams.activate('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$stream = $sf->streams->activate('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -1114,6 +1222,18 @@
         "summary": "Адрес и ключ для энкодера",
         "description": "**Право:** `streams:credentials`\n\nС ними можно вести эфир от имени владельца: храните их как пароль.\n\n`rtmp` — для OBS, vMix, Larix и FFmpeg по RTMP.\n\n`whip` — для эфира по WebRTC. OBS 30+: «Настройки → Трансляция», сервис «WHIP», «Сервер» — `whip.url`, «Bearer Token» — `whip.bearerToken`; в настройках вывода «Макс. B-кадров» — 0. FFmpeg 8+: `ffmpeg -re -i input.mp4 -c:v libx264 -bf 0 -g 60 -c:a libopus -ac 2 -f whip -authorization <bearerToken> <url>`. Видео — H.264 без B-кадров, звук — Opus; сервер перекодирует только звук.\n\nСервер WHIP отвечает 403, если трансляцию не пустили (неверный секрет, лимиты аккаунта; причина — в теле ответа), 409 — если в трансляцию уже идёт эфир, 415 — если энкодер не предлагает H.264 или Opus.",
         "x-required-scope": "streams:credentials",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst { rtmp, whip } = await sf.streams.credentials('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n// OBS: rtmp.server и rtmp.key\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$credentials = $sf->streams->credentials('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n// OBS: $credentials->rtmp->server и $credentials->rtmp->key\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -1186,6 +1306,18 @@
         "summary": "Площадки трансляции",
         "description": "**Право:** `platforms:read`",
         "x-required-scope": "platforms:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst platforms = await sf.platforms.list('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$platforms = $sf->platforms->list('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -1269,6 +1401,18 @@
         "summary": "Добавить площадку",
         "description": "**Право:** `platforms:write`\n\nОдна площадка каждого типа на трансляцию, включённых — не больше, чем позволяет тариф (403 `plan_limit`). Если эфир идёт, поток сразу уходит и на неё.\n\n- VK, VK Видео Live, YouTube: без `server` и `key`, эфир создаётся через подключённую в кабинете соцсеть.\n- Telegram: `chat` — чат для эфира; нужна подключённая соцсеть. Комментарии канала приходят из его группы обсуждения.\n- OK, Twitch, GoodGame: `key` (и при желании `server`), иначе берутся сохранённые в кабинете.\n- RuTube, TikTok, Likee, `custom_1`…`custom_5`: `server` и `key` обязательны.\n\nБез нужного подключения — 409 `connection_required`.\n\nYouTube отключили в кабинете — StreamFarm сразу удаляет его данные: комментарии площадок YouTube, их эфиры, адрес и ключ, число зрителей. Доступ отозван в аккаунте Google — то же через неделю, если YouTube не подключат снова. Площадки YouTube остаются в трансляциях, но поток на них не уходит (`watchUrl` — null), пока YouTube не подключат снова: тогда эфиры создаются заново.\n\nVK, VK Видео Live, OK, Twitch или GoodGame отключили в кабинете — StreamFarm отзывает доступ у площадки, где это возможно (Twitch, VK ID, VK Видео Live), и сразу удаляет комментарии её площадок и число зрителей; доступ отозван на самой площадке — то же через неделю, если её не подключат снова. Адрес и ключ этих площадок остаются.",
         "x-required-scope": "platforms:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst platform = await sf.platforms.add('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', {\n  type: 'twitch',\n  key: 'live_123456789_AbCdEfGh',\n});\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$platform = $sf->platforms->add('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', [\n    'type' => 'twitch',\n    'key' => 'live_123456789_AbCdEfGh',\n]);\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -1410,6 +1554,18 @@
         "summary": "Сменить сервер и ключ",
         "description": "**Право:** `platforms:write`\n\nЕсли эфир идёт, площадка переподключается к новому адресу.",
         "x-required-scope": "platforms:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst platform = await sf.platforms.setDestination('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '9d2e5b70-4c1f-4e8a-a3d6-7f0b2c9e1a58', {\n  server: 'rtmp://live.twitch.tv/app',\n  key: 'live_987654321_HgFeDcBa',\n});\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$platform = $sf->platforms->setDestination('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '9d2e5b70-4c1f-4e8a-a3d6-7f0b2c9e1a58', 'rtmp://live.twitch.tv/app', 'live_987654321_HgFeDcBa');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -1533,6 +1689,18 @@
         "summary": "Включить площадку",
         "description": "**Право:** `platforms:write`\n\nЕсли эфир идёт, поток сразу уходит на площадку. Включённых площадок у трансляции — не больше, чем позволяет тариф (403 `plan_limit`).",
         "x-required-scope": "platforms:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst platform = await sf.platforms.enable('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '9d2e5b70-4c1f-4e8a-a3d6-7f0b2c9e1a58');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$platform = $sf->platforms->enable('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '9d2e5b70-4c1f-4e8a-a3d6-7f0b2c9e1a58');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -1623,6 +1791,18 @@
         "summary": "Выключить площадку",
         "description": "**Право:** `platforms:write`\n\nЕсли эфир идёт, поток на площадку сразу прекращается.",
         "x-required-scope": "platforms:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst platform = await sf.platforms.disable('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '9d2e5b70-4c1f-4e8a-a3d6-7f0b2c9e1a58');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$platform = $sf->platforms->disable('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '9d2e5b70-4c1f-4e8a-a3d6-7f0b2c9e1a58');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -1713,6 +1893,18 @@
         "summary": "Удалить площадку",
         "description": "**Право:** `platforms:write`",
         "x-required-scope": "platforms:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nawait sf.platforms.delete('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '9d2e5b70-4c1f-4e8a-a3d6-7f0b2c9e1a58');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$sf->platforms->delete('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '9d2e5b70-4c1f-4e8a-a3d6-7f0b2c9e1a58');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -1766,6 +1958,18 @@
         "summary": "Реклама трансляции",
         "description": "**Право:** `ads:read`\n\nСтарые сначала.",
         "x-required-scope": "ads:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst ads = await sf.ads.list('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$ads = $sf->ads->list('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -1841,6 +2045,18 @@
         "summary": "Добавить рекламу",
         "description": "**Право:** `ads:write`\n\nРеклама добавляется не в эфире; показ — `POST /streams/{streamId}/overlay/show`. Нужна опция «Реклама» (403 `plan_limit`, `details.limit: ads`).",
         "x-required-scope": "ads:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst ad = await sf.ads.create('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', {\n  title: 'Скидка 20% на курс',\n  advertiser: 'ООО «Ромашка», ИНН 7700000000',\n  erid: '2SDnjeXXXXX',\n});\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$ad = $sf->ads->create('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', [\n    'title' => 'Скидка 20% на курс',\n    'advertiser' => 'ООО «Ромашка», ИНН 7700000000',\n    'erid' => '2SDnjeXXXXX',\n]);\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -1956,6 +2172,18 @@
         "summary": "Изменить рекламу",
         "description": "**Право:** `ads:write`\n\nНужна опция «Реклама» (403 `plan_limit`, `details.limit: ads`).",
         "x-required-scope": "ads:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst ad = await sf.ads.update('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '5a8f3c21-7b6e-4d90-b1c4-e2f9a0d7c613', {\n  title: 'Скидка 30% на курс',\n});\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$ad = $sf->ads->update('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '5a8f3c21-7b6e-4d90-b1c4-e2f9a0d7c613', [\n    'title' => 'Скидка 30% на курс',\n]);\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -2076,6 +2304,18 @@
         "summary": "Удалить рекламу",
         "description": "**Право:** `ads:write`\n\nРекламу в эфире удалить нельзя (409 `ad_on_air`): сначала скройте её.",
         "x-required-scope": "ads:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nawait sf.ads.delete('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '5a8f3c21-7b6e-4d90-b1c4-e2f9a0d7c613');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$sf->ads->delete('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '5a8f3c21-7b6e-4d90-b1c4-e2f9a0d7c613');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -2132,6 +2372,18 @@
         "summary": "Что в оверлее",
         "description": "**Право:** `ads:read`",
         "x-required-scope": "ads:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst overlay = await sf.overlay.get('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$overlay = $sf->overlay->get('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -2198,6 +2450,18 @@
         "summary": "Показать рекламу",
         "description": "**Право:** `overlay:write`\n\nВыводит название, рекламодателя и ERID поверх эфира и сама скрывает их через `durationSec`. Только в идущем эфире транскодируемой трансляции; заменяет рекламу, которая уже в эфире. Нужна опция «Реклама» (403 `plan_limit`, `details.limit: ads`).",
         "x-required-scope": "overlay:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst overlay = await sf.overlay.show('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', {\n  adUuid: '5a8f3c21-7b6e-4d90-b1c4-e2f9a0d7c613',\n  durationSec: 60,\n});\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$overlay = $sf->overlay->show('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', '5a8f3c21-7b6e-4d90-b1c4-e2f9a0d7c613', durationSec: 60);\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -2304,6 +2568,18 @@
         "summary": "Скрыть рекламу",
         "description": "**Право:** `overlay:write`\n\nЕсли в оверлее ничего нет, тоже 200.",
         "x-required-scope": "overlay:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst overlay = await sf.overlay.hide('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$overlay = $sf->overlay->hide('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -2370,6 +2646,18 @@
         "summary": "Комментарии",
         "description": "**Право:** `comments:read`\n\nКомментарии со всех площадок, старые сначала. Без `since` и `after` — последние `limit` по времени публикации. Чтобы получать новые, передавайте в `after` `uuid` последнего комментария прошлого ответа: придут комментарии в порядке, в котором StreamFarm их получил (`receivedAt`), — до 50 сохранённых за 5 секунд до него (одновременные записи бывают видны не по порядку), он сам и до `limit` сохранённых после него. Те, что у вас уже есть, пропускайте по `uuid`; последний комментарий ответа — следующий `after`. Если после него пришло `limit` штук, сразу запросите ещё. `since` отбирает по `publishedAt` — времени площадки, а YouTube и VK StreamFarm читает раз в 15–60 секунд, поэтому их комментарии приходят позже более новых с других площадок: с курсором `since` такие опоздавшие теряются. Чат YouTube StreamFarm читает раз в 15 секунд, пока его кто-то читает (открыта студия или программа запрашивает этот метод хотя бы раз в минуту), иначе раз в минуту: квота API YouTube общая на всех. Комментарии YouTube хранятся 30 дней после получения, потом удаляются (и из `counts`). Комментарии площадки удаляются и когда её соцсеть отключают в кабинете или через неделю после того, как доступ отозван на самой площадке. Комментарии Telegram читает бот StreamFarm, пока идёт эфир: он должен быть администратором группы эфира, а у канала — его группы обсуждения, куда пишут зрители канала. Единый чат — на тарифе Pro (403 `plan_limit`, `details.limit: chat`).",
         "x-required-scope": "comments:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst comments = await sf.comments.list('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', { limit: 100 });\n// Следить за чатом (курсор after — за вас): for await (const event of sf.comments.watch('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21')) { … }\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$comments = $sf->comments->list('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', limit: 100);\n// Следить за чатом (курсор after — за вас): foreach ($sf->comments->watch('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21') as $event) { … }\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -2506,6 +2794,18 @@
         "summary": "Число комментариев",
         "description": "**Право:** `comments:read`\n\nСколько комментариев в чате трансляции: всего и по видам площадок. С `since` — только опубликованные с этого момента, например с начала эфира (`session.startedAt` трансляции). Единый чат — на тарифе Pro (403 `plan_limit`, `details.limit: chat`).",
         "x-required-scope": "comments:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst counts = await sf.comments.counts('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$counts = $sf->comments->counts('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -2589,6 +2889,18 @@
         "summary": "Удалённые комментарии",
         "description": "**Право:** `comments:read`\n\nКомментарии, которые стример удалил, — чтобы убрать их из своей копии чата. С `since` — удалённые после этого момента, раньше удалённые сначала: передавайте в `since` последний полученный `deletedAt`. Без `since` — последние `limit` удалений. Единый чат — на тарифе Pro (403 `plan_limit`, `details.limit: chat`).",
         "x-required-scope": "comments:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst deleted = await sf.comments.listDeleted('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$deleted = $sf->comments->listDeleted('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -2681,6 +2993,18 @@
         "summary": "Удалить комментарий",
         "description": "**Право:** `comments:moderate`\n\nУдаляет комментарий на его площадке, а в чате он остаётся удалённым (`deletedAt`, без текста). Можно на Twitch (сообщения моложе 6 часов), YouTube (20 единиц квоты), Goodgame, ВК и в Telegram (бот должен быть администратором). Площадка отказала или не ответила — 502 с кодом `platform_*`, комментарий не тронут; если на площадке его уже нет, удаление считается сделанным. Повторное удаление ничего не делает. На YouTube — не больше 100 удалений в день на аккаунт. Другие программы узнают об удалении из `GET /streams/{streamId}/comments/deleted`. Единый чат — на тарифе Pro (403 `plan_limit`, `details.limit: chat`).",
         "x-required-scope": "comments:moderate",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst comment = await sf.comments.delete('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$comment = $sf->comments->delete('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -2776,6 +3100,18 @@
         "summary": "Заблокировать автора",
         "description": "**Право:** `comments:moderate`\n\nБлокирует автора комментария на его площадке: с `durationSec` — тайм-аут, без него (или без тела) — навсегда. Тело — только JSON (`Content-Type: application/json`), иначе 400. Можно на Twitch, YouTube (200 единиц квоты, не больше 20 блокировок в день на аккаунт), Goodgame и в Telegram (канал — только навсегда); на ВК — нет. Автора трансляции заблокировать нельзя (422). Единый чат — на тарифе Pro (403 `plan_limit`, `details.limit: chat`).",
         "x-required-scope": "comments:moderate",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nawait sf.comments.ban('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f', { durationSec: 600 }); // без durationSec — навсегда\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$sf->comments->ban('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f', durationSec: 600); // без durationSec — навсегда\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -2858,6 +3194,18 @@
         "summary": "Комната студии",
         "description": "**Право:** `studio:read`\n\nКто сейчас в комнате студии трансляции — ведущий, гости в кадре и в закулисье, — и ссылки-приглашения, новые первыми (сами ссылки — только ключу с `studio:write`). Ведущий ведёт эфир из браузера в студии StreamFarm и сам выводит гостей в кадр. `available: false` — регион трансляции не принимает гостей: эфир из браузера там выключен или у региона нет сервера комнат.",
         "x-required-scope": "studio:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst studio = await sf.studio.get('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$studio = $sf->studio->get('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -2951,6 +3299,18 @@
         "summary": "Кто в комнате",
         "description": "**Право:** `studio:read`\n\nВедущий первым, затем гости в порядке входа. `onStage` — в кадре эфира, иначе в закулисье.",
         "x-required-scope": "studio:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst participants = await sf.studio.participants('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$participants = $sf->studio->participants('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -3045,6 +3405,18 @@
         "summary": "Удалить гостя",
         "description": "**Право:** `studio:write`\n\nУдаляет гостя из комнаты студии. Прежним он больше не вернётся: его личная ссылка (`maxUses: 1`) отзывается, по общей он войдёт только новым гостем, заняв её вход, пока её не отозвали. Ведущего удалить нельзя (400). Гостя нет в комнате (например, его страница как раз переподключается) — 404, но и тогда он удалён: прежним не вернётся.",
         "x-required-scope": "studio:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nawait sf.studio.removeParticipant('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'guest-3f2b1c0e-4d5a-4b6c-8d7e-9f0a1b2c3d4e-1');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$sf->studio->removeParticipant('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'guest-3f2b1c0e-4d5a-4b6c-8d7e-9f0a1b2c3d4e-1');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -3104,6 +3476,18 @@
         "summary": "Ссылки-приглашения",
         "description": "**Право:** `studio:read`\n\nСсылки гостей трансляции, новые первыми, до 50. У действующих есть сама ссылка (`url`), если у ключа есть `studio:write`, — её можно скопировать и отправить снова.",
         "x-required-scope": "studio:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst invites = await sf.studio.invites('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$invites = $sf->studio->invites('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -3190,6 +3574,18 @@
         "summary": "Пригласить гостя",
         "description": "**Право:** `studio:write`\n\nСоздаёт ссылку-приглашение. Ссылка (`url`) есть в этом ответе и, пока действует, в списке приглашений. Гость открывает её в браузере, называет себя и попадает в закулисье без аккаунта; в кадр его выводит ведущий. Ключа и секрета трансляции гость не получает. У трансляции может быть до 20 действующих ссылок (409 `invite_limit`); регион без сервера комнат — 409 `studio_unavailable`. Гостей приглашают с опцией «Студия» (403 `plan_limit`, `details.limit: studio_guests`).",
         "x-required-scope": "studio:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst { invite, url } = await sf.studio.createInvite('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', {\n  label: 'Иван, гость подкаста',\n  maxUses: 1,\n  expiresInHours: 24,\n});\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$created = $sf->studio->createInvite('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', label: 'Иван, гость подкаста', maxUses: 1, expiresInHours: 24);\n// Ссылка для гостя: $created->url\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -3292,6 +3688,18 @@
         "summary": "Отозвать ссылку",
         "description": "**Право:** `studio:write`\n\nПо ссылке больше нельзя войти. Те, кто уже вошли по ней, остаются в комнате, пока их не удалят. Повторный отзыв ничего не делает.",
         "x-required-scope": "studio:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nawait sf.studio.revokeInvite('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'e4b7a912-3c5d-4f6e-8a1b-9c0d2e3f4a5b');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$sf->studio->revokeInvite('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'e4b7a912-3c5d-4f6e-8a1b-9c0d2e3f4a5b');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -3345,6 +3753,18 @@
         "summary": "Токен ведущего",
         "description": "**Право:** `studio:write`\n\nТокен ведущего для комнаты студии на сервере комнат LiveKit: со своим клиентом (LiveKit JS, Go или другой SDK) программа входит в комнату `room` по адресу `url`, видит и слышит гостей и собирает кадр сама. Кто в кадре, ведущий объявляет атрибутом участника `stage` — JSON-массивом `identity`. Токен действует час; пока клиент в комнате, LiveKit сам выдаёт ему свежие. Вход ведущего из второго места выводит из комнаты первый.",
         "x-required-scope": "studio:write",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst token = await sf.studio.hostToken('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$token = $sf->studio->hostToken('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "streamId",
@@ -3415,6 +3835,18 @@
         "summary": "Статистика",
         "description": "**Право:** `streams:read`\n\nВремя в эфире, трафик и эфиры за период — по дням или по месяцам, итоги, предыдущий период, площадки и трансляции. Дни и месяцы считаются в часовом поясе `timeZone`. История эфиров ведётся со 2 ноября 2026 (`historyFrom`): раньше по дням ничего нет (`null`), а по месяцам — только месячные итоги аккаунта, без числа эфиров. У ключа, ограниченного трансляциями, — только его трансляции.",
         "x-required-scope": "streams:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst stats = await sf.stats.get({ from: '2026-11-01', to: '2026-11-30', interval: 'day', timeZone: 'Europe/Moscow' });\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$stats = $sf->stats->get(from: '2026-11-01', to: '2026-11-30', interval: 'day', timeZone: 'Europe/Moscow');\n"
+          }
+        ],
         "parameters": [
           {
             "name": "from",
@@ -3607,6 +4039,18 @@
         "summary": "История эфиров",
         "description": "**Право:** `streams:read`\n\nЭфиры аккаунта, новые сначала: сколько шли, на какие площадки, сколько смотрели и почему закончились. Эфир — от включения энкодера до остановки; переподключение в пределах двух минут его не прерывает. Ведётся со 2 ноября 2026.",
         "x-required-scope": "streams:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst { items, pagination } = await sf.broadcasts.list({ size: 20 });\n// Все подряд: for await (const broadcast of sf.broadcasts.all()) { … }\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$page = $sf->broadcasts->list(size: 20);\n// Все подряд: foreach ($sf->broadcasts->all() as $broadcast) { … }\n"
+          }
+        ],
         "parameters": [
           {
             "name": "page",
@@ -3766,6 +4210,18 @@
         "summary": "Тариф аккаунта",
         "description": "**Право:** `billing:read`\n\nТариф и опции, которые действуют сейчас, до какого момента, лимиты вместе с опциями и сколько из них занято, и что продаётся с ценами. Оплачивается тариф в кабинете; в API оплаты нет.",
         "x-required-scope": "billing:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst plan = await sf.account.plan();\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$plan = $sf->account->plan();\n"
+          }
+        ],
         "parameters": [],
         "responses": {
           "200": {
@@ -3919,6 +4375,18 @@
         "summary": "Платежи",
         "description": "**Право:** `billing:read`\n\nОплаты тарифа и опций, новые сначала: сумма, что оплачено, за какой период и чек. Платёж, так и не созданный в ЮKassa, сюда не попадает.",
         "x-required-scope": "billing:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst { items, pagination } = await sf.account.payments({ page: 1, size: 20 });\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$page = $sf->account->payments(page: 1, size: 20);\n"
+          }
+        ],
         "parameters": [
           {
             "name": "page",
