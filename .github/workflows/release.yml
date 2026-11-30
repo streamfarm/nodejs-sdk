@@ -1,9 +1,15 @@
-# A tag vX.Y.Z publishes that version to npm. Trusted publishing: npm takes
-# this workflow's OIDC token instead of a secret (set it up once on
-# npmjs.com → the package → Settings → Trusted publishing: GitHub Actions,
-# repository streamfarm/nodejs-sdk, workflow release.yml), and the package
-# gets a provenance statement. npm sets up a trusted publisher only for a
-# package that exists: publish the first version by hand (README, «Выпуск»).
+# A tag vX.Y.Z stages that version on npm; a maintainer then approves it
+# (npmjs.com → the package → Staged Packages, with 2FA; or
+# `npm stage approve <stage-id>`), and only then is it published.
+#
+# Trusted publishing: npm takes this workflow's OIDC token instead of a
+# secret, and the package gets a provenance statement. The trusted
+# publisher (npmjs.com → the package → Settings → Trusted publishing:
+# GitHub Actions, streamfarm/nodejs-sdk, release.yml) allows only
+# `npm stage publish`, so nothing reaches users without that approval.
+#
+# A tag of a version that is on npm already (published by hand, or a tag
+# pushed again) checks the code and publishes nothing.
 name: Release
 
 on:
@@ -23,18 +29,45 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      # Trusted publishing needs npm 11.5.1 or newer.
-      - run: npm install -g npm@^11.5.1
+      # Trusted publishing needs npm 11.5.1 or newer, `npm stage` 11.15.
+      - run: npm install -g npm@^11.15.0
       - run: npm ci
       - name: The tag is the package's version
+        id: version
         run: |
+          name="$(node -p "require('./package.json').name")"
           version="$(node -p "require('./package.json').version")"
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "The tag $GITHUB_REF_NAME is not package.json's version v$version" >&2
             exit 1
           fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Is this version on npm already?
+        id: published
+        env:
+          SPEC: ${{ steps.version.outputs.name }}@${{ steps.version.outputs.version }}
+        run: |
+          # `npm view` prints the version if it is published; for one that
+          # isn't (or a package that doesn't exist yet) it prints nothing.
+          if [ -n "$(npm view "$SPEC" version 2>/dev/null)" ]; then
+            echo "$SPEC is on npm already: nothing to publish." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "done=false" >> "$GITHUB_OUTPUT"
+          fi
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # Builds dist/ as well: what `npm stage publish` packs.
       - run: npm run check:package
-      - run: npm publish --provenance
+      - name: Stage the version on npm
+        if: steps.published.outputs.done != 'true'
+        env:
+          SPEC: ${{ steps.version.outputs.name }}@${{ steps.version.outputs.version }}
+        run: |
+          npm stage publish --provenance
+          {
+            echo "$SPEC is staged on npm. To publish it, approve it (with 2FA):"
+            echo "npmjs.com → $SPEC → Staged Packages, or \`npm stage approve <stage-id>\`."
+          } | tee -a "$GITHUB_STEP_SUMMARY"

@@ -282,10 +282,10 @@ npm run build && npm run check:package
   `npm run spec:check` сравнивает снимок с живым API (раз в неделю это делает GitHub Actions).
 - `npm run test:live` — проверка на настоящем API с ключом из `STREAMFARM_API_KEY` (и `STREAMFARM_BASE_URL`); с
   `STREAMFARM_WRITE=1` создаёт временную трансляцию и удаляет её. Каждый ответ сверяется со схемами документа.
-- Выпуск: версия в `package.json`, `src/version.ts` и `CHANGELOG.md`, затем тег `vX.Y.Z` — GitHub Actions публикует
-  пакет в npm через trusted publishing. npm настраивает его только для существующего пакета, поэтому первую версию
-  публикуют вручную: `npm ci && npm publish` (с кодом из приложения-аутентификатора), затем на npmjs.com → пакет →
-  Settings → Trusted publishing указывают репозиторий и `release.yml`.
+- Выпуск: версия в `package.json`, `src/version.ts` и `CHANGELOG.md`, затем тег `vX.Y.Z`. GitHub Actions
+  (`release.yml`) проверяет код и выкладывает версию на npm на согласование (`npm stage publish`, trusted publishing с
+  provenance); опубликованной она станет, когда сопровождающий одобрит её с 2FA: npmjs.com → пакет → Staged Packages
+  или `npm stage approve <stage-id>`. Тег версии, которая на npm уже есть, ничего не публикует.
 
 ## Лицензия
 
