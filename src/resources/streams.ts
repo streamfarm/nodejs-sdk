@@ -1,4 +1,4 @@
-import { WaitTimeoutError } from '../errors.js';
+import { ConnectionError, RateLimitError, ServerError, WaitTimeoutError } from '../errors.js';
 import { segment, sleep, type RequestOptions } from '../http.js';
 import { paginate } from '../pagination.js';
 import type {
@@ -68,17 +68,25 @@ export class Streams extends Resource {
 
   /**
    * Waits until the encoder publishes to the stream (`live`) and returns
-   * it; WaitTimeoutError if it doesn't in time (`streams:read`).
+   * it; WaitTimeoutError if it doesn't in time (`streams:read`). No answer,
+   * a server error or the request limit don't end the wait: it looks again.
    */
   async waitUntilLive(streamId: string, options: WaitUntilLiveOptions = {}): Promise<Stream> {
     const { timeout = 300_000, interval = 5_000, signal } = options;
     const deadline = Date.now() + timeout;
     for (;;) {
-      const stream = await this.get(streamId, { signal });
-      if (stream.live) return stream;
       const left = deadline - Date.now();
-      if (left <= 0) throw new WaitTimeoutError(`The stream didn't go live within ${timeout} ms`);
-      await sleep(Math.min(interval, left), signal);
+      try {
+        // Each look within what is left of the wait, and at most 30 s.
+        const stream = await this.get(streamId, { signal, maxRetries: 0, timeout: Math.max(1, Math.min(left, 30_000)) });
+        if (stream.live) return stream;
+      } catch (error) {
+        if (signal?.aborted) throw signal.reason;
+        if (!(error instanceof ConnectionError || error instanceof ServerError || error instanceof RateLimitError)) throw error;
+      }
+      const now = deadline - Date.now();
+      if (now <= 0) throw new WaitTimeoutError(`The stream didn't go live within ${timeout} ms`);
+      await sleep(Math.min(interval, now), signal);
     }
   }
 }

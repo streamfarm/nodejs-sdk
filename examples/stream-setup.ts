@@ -1,5 +1,5 @@
 /**
- * A stream from scratch: made in the nearest region, pushed to Twitch (with
+ * A stream from scratch: made in the first region the API lists, pushed to Twitch (with
  * the key saved in the account) and to an RTMP server of your own; prints
  * what to put into OBS and waits for the broadcast.
  *

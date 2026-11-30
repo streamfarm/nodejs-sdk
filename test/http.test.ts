@@ -76,7 +76,14 @@ describe('requests', () => {
 
     // An empty id would turn `GET /streams/{id}` into the list.
     await expect(client(fetch).streams.get('')).rejects.toThrow('streamId is required');
+    // URLs resolve `..`: deleting the ad `..` would delete the stream.
+    await expect(client(fetch).ads.delete(S, '..')).rejects.toThrow("adId can't be \"..\"");
+    await expect(client(fetch).platforms.delete(S, '.')).rejects.toThrow("platformId can't be \".\"");
+    await expect(client(fetch).studio.removeParticipant(S, '..')).rejects.toThrow('identity');
     expect(requests).toHaveLength(1);
+    // Dots inside an id are just characters.
+    await client(fetch).studio.removeParticipant(S, '...');
+    expect(requests[1]!.url.pathname).toBe(`/api/public/v1/streams/${S}/studio/participants/...`);
   });
 
   it('gives undefined for 204', async () => {
@@ -127,9 +134,25 @@ describe('the client', () => {
   it('refuses to start without a key, with whitespace in it, or with a bad base URL', () => {
     vi.stubEnv('STREAMFARM_API_KEY', '');
     expect(() => new StreamFarm()).toThrow(StreamFarmError);
-    expect(() => new StreamFarm({ apiKey: `${API_KEY}\n` })).toThrow('whitespace');
+    expect(() => new StreamFarm({ apiKey: `${API_KEY}\n` })).toThrow('printable ASCII');
+    expect(() => new StreamFarm({ apiKey: 'sf_\u0000x' })).toThrow('printable ASCII');
+    // The README's placeholder, copied as it is.
+    expect(() => new StreamFarm({ apiKey: 'sf_…' })).toThrow('printable ASCII');
+    expect(() => new StreamFarm({ apiKey: API_KEY, userAgent: 'bot\r\nX-Evil: 1' })).toThrow('userAgent');
     expect(() => new StreamFarm({ apiKey: API_KEY, baseUrl: 'api.streamfarm.ru' })).toThrow('baseUrl');
     expect(() => new StreamFarm({ apiKey: API_KEY, timeout: -1 })).toThrow('timeout');
+  });
+
+  it('keeps the key out of console.log, JSON and error texts', async () => {
+    const { inspect } = await import('node:util');
+    const { fetch } = fakeFetch(new TypeError(`Headers.append: "Bearer ${API_KEY}" is an invalid header value`));
+    const sf = client(fetch, { maxRetries: 0 });
+    expect(inspect(sf, { depth: 10, showHidden: true })).not.toContain(API_KEY);
+    expect(JSON.stringify(sf)).not.toContain(API_KEY);
+    expect(inspect(sf.comments, { depth: 10 })).not.toContain(API_KEY);
+    const error = (await sf.regions.list().catch((e: unknown) => e)) as Error;
+    expect(error.message).not.toContain(API_KEY);
+    expect(error.message).toContain('Bearer sf_…');
   });
 
   it('works against the production API by default', () => {
@@ -220,6 +243,16 @@ describe('retries', () => {
     await settle(client(fetch, noWait).platforms.delete(S, S));
     await settle(client(fetch, noWait).platforms.setDestination(S, S, { server: 'rtmp://a', key: 'k' }));
     expect(requests.map((r) => r.method)).toEqual(['DELETE', 'DELETE', 'PUT', 'PUT']);
+  });
+
+  it('takes a DELETE gone on a retry after no answer as done, and a 404 at once as not found', async () => {
+    vi.useFakeTimers();
+    const { fetch, requests } = fakeFetch(new TypeError('socket hang up'), apiError(404, 'not_found'));
+    await expect(settle(client(fetch, noWait).streams.delete(S))).resolves.toBeUndefined();
+    expect(requests).toHaveLength(2);
+
+    const first = fakeFetch(apiError(404, 'not_found'));
+    await expect(client(first.fetch, noWait).streams.delete(S)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('does not retry a POST or PATCH that failed on the server: it may have done its work', async () => {

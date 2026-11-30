@@ -14,8 +14,8 @@ export abstract class Resource {
     return (await this.transport.request<{ items: T[] }>(spec, options)).items;
   }
 
-  /** A request answered with 204 and no body. */
+  /** A request answered with 204 and no body; a DELETE gone on a retry is done. */
   protected async none(spec: RequestSpec, options?: RequestOptions): Promise<void> {
-    await this.transport.request<undefined>(spec, options);
+    await this.transport.request<undefined>({ ...spec, goneIsDone: spec.method === 'DELETE' }, options);
   }
 }

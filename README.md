@@ -62,6 +62,11 @@ for await (const event of sf.comments.watch(stream.uuid)) {
 CommonJS тоже работает: `const { StreamFarm } = require('@streamfarm/sdk')`.
 
 Готовые программы — в [`examples/`](examples): трансляция с нуля, модератор чата, реклама в эфире, отчёт за месяц.
+Они на TypeScript: в клоне репозитория `npm ci && npm run build`, затем `node examples/<имя>.ts` (Node 22.18+ запускает
+TypeScript сам).
+
+Значения id — UUID из ответов API. Пустой id и `.` или `..` библиотека отклоняет сразу: из `..` адрес запроса
+превратился бы в адрес трансляции.
 
 ## Клиент
 
@@ -77,7 +82,8 @@ const sf = new StreamFarm({
 });
 ```
 
-Последний аргумент любого метода — настройки этого вызова: `{ signal, timeout, maxRetries }`.
+Последний аргумент любого запроса — настройки этого вызова: `{ signal, timeout, maxRetries }`. У `comments.watch` и
+`streams.waitUntilLive` свои настройки (см. ниже): их `timeout` — на всё ожидание.
 
 ## Методы
 
@@ -127,7 +133,8 @@ const sf = new StreamFarm({
 
 Методы возвращают сам объект или массив, без обёрток `{ item }` и `{ items }` API. Списки со страницами (`streams.list`,
 `broadcasts.list`, `account.payments`) возвращают `{ items, pagination: { page, size, total, pages } }`. Удаление
-возвращает `undefined`. Время в ответах — строки ISO 8601 в UTC, как в API; в параметрах можно передавать и `Date`.
+возвращает `undefined`, кроме `comments.delete` — он возвращает удалённый комментарий. Удаление, повторённое после
+обрыва связи, считается сделанным, если объекта уже нет (его удалила первая попытка). Время в ответах — строки ISO 8601 в UTC, как в API; в параметрах можно передавать и `Date`.
 
 ## Страницы
 
@@ -258,6 +265,9 @@ const answer = await sf.request('GET', `/streams/${streamId}/something-new`, { q
 Node.js 20 и новее; Bun, Deno, Cloudflare Workers и другие среды с `fetch` (для них передайте ключ в `apiKey`). В
 браузере не используйте: ключ попадёт к пользователям.
 
+Ключ хранится в настоящем приватном поле клиента: `console.log(sf)` и `JSON.stringify(sf)` его не показывают, в тексты
+ошибок он не попадает.
+
 ## Разработка
 
 ```bash
@@ -273,7 +283,9 @@ npm run build && npm run check:package
 - `npm run test:live` — проверка на настоящем API с ключом из `STREAMFARM_API_KEY` (и `STREAMFARM_BASE_URL`); с
   `STREAMFARM_WRITE=1` создаёт временную трансляцию и удаляет её. Каждый ответ сверяется со схемами документа.
 - Выпуск: версия в `package.json`, `src/version.ts` и `CHANGELOG.md`, затем тег `vX.Y.Z` — GitHub Actions публикует
-  пакет в npm.
+  пакет в npm через trusted publishing. npm настраивает его только для существующего пакета, поэтому первую версию
+  публикуют вручную: `npm ci && npm publish` (с кодом из приложения-аутентификатора), затем на npmjs.com → пакет →
+  Settings → Trusted publishing указывают репозиторий и `release.yml`.
 
 ## Лицензия
 

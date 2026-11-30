@@ -23,7 +23,7 @@ export interface WatchOptions {
   /**
    * Called for an error the watch rides out: no answer, a server error, the
    * request limit. It then tries again after a pause that doubles with each
-   * error in a row (up to a minute). Other errors (no scope, no stream, no
+   * error in a row (from the interval, at least a second, up to a minute). Other errors (no scope, no stream, no
    * chat in the tariff) end the watch.
    */
   onError?: (error: Error) => void;
@@ -43,6 +43,12 @@ export const PAGE_LIMIT = 500;
  * every 15–60 s: each read reaches this far back behind the newest.
  */
 export const SINCE_LOOKBACK_MS = 120_000;
+/** The shortest pause after an error: an interval of 0 mustn't turn an outage into a loop of requests. */
+const MIN_ERROR_PAUSE_MS = 1000;
+/** How far deletions are read back behind the last one: a deletion's write can become visible late. */
+const DELETIONS_LOOKBACK_MS = 5000;
+/** How many of the latest comments given a lost cursor falls back to. */
+const CURSOR_FALLBACKS = 3;
 /** The longest pause after errors in a row. */
 const MAX_ERROR_PAUSE_MS = 60_000;
 /** How long a comment given is remembered behind the newest: beyond the API's 5 s reach-back. */
@@ -121,16 +127,28 @@ export async function* watchChat(source: ChatSource, streamId: string, options: 
   /** The next comments; `more`: a full page, read on at once. */
   async function readComments(): Promise<{ comments: Comment[]; more: boolean }> {
     if (mode === 'after' && cursor) {
-      let page: Comment[];
-      try {
-        page = await source.list(streamId, { after: cursor, limit: PAGE_LIMIT, platformTypes }, request);
-      } catch (error) {
-        // The cursor's comment is gone (its platform's connection was removed,
-        // or it outlived its keeping): start again from the newest.
-        if (!(error instanceof ValidationError)) throw error;
+      let page: Comment[] | undefined;
+      // The cursor's comment can go (its platform's connection was removed,
+      // or it outlived its keeping): then the latest comments given, newest
+      // first, are the cursor instead.
+      const fallbacks = [...given.entries()].filter(([uuid]) => uuid !== cursor)
+        .sort((a, b) => b[1] - a[1]).slice(0, CURSOR_FALLBACKS).map(([uuid]) => uuid);
+      for (const candidate of [cursor, ...fallbacks]) {
+        try {
+          page = await source.list(streamId, { after: candidate, limit: PAGE_LIMIT, platformTypes }, request);
+          cursor = candidate;
+          break;
+        } catch (error) {
+          if (!(error instanceof ValidationError)) throw error;
+        }
+      }
+      if (!page) {
+        // None is left: the newest again, without those older than what was given.
+        const floor = newestGiven - REMEMBER_MS;
         mode = 'unknown';
         cursor = undefined;
-        return { comments: fresh(await readLatest()), more: false };
+        const latest = await readLatest();
+        return { comments: fresh(latest.filter((comment) => time(receivedAt(comment)) >= floor)), more: false };
       }
       // The answer: comments stored up to 5 s before the cursor, the cursor,
       // then up to PAGE_LIMIT stored after it. Its last is the next cursor.
@@ -160,7 +178,10 @@ export async function* watchChat(source: ChatSource, streamId: string, options: 
   }
 
   async function readDeletions(): Promise<{ deleted: DeletedComment[]; more: boolean }> {
-    const page = await source.listDeleted(streamId, deletedCursor ? { since: deletedCursor, limit: PAGE_LIMIT } : { limit: 100 }, request);
+    // Read back a little behind the last deletion (those given are dropped):
+    // two in one millisecond across a page, or a write visible late.
+    const since = deletedCursor ? new Date(time(deletedCursor) - DELETIONS_LOOKBACK_MS).toISOString() : undefined;
+    const page = await source.listDeleted(streamId, since ? { since, limit: PAGE_LIMIT } : { limit: 100 }, request);
     const deleted = page.filter((row) => !deletedGiven.has(row.uuid));
     for (const row of page) {
       deletedGiven.set(row.uuid, time(row.deletedAt));
@@ -168,7 +189,7 @@ export async function* watchChat(source: ChatSource, streamId: string, options: 
     }
     const floor = time(deletedCursor) - REMEMBER_MS;
     for (const [uuid, at] of deletedGiven) if (at < floor) deletedGiven.delete(uuid);
-    return { deleted, more: page.length === PAGE_LIMIT };
+    return { deleted, more: page.length === PAGE_LIMIT && deleted.length > 0 };
   }
 
   // The start in steps, so that a step that failed is the only one done again.
@@ -211,7 +232,7 @@ export async function* watchChat(source: ChatSource, streamId: string, options: 
       onError?.(error);
       more = false;
       failures++;
-      pause = Math.min(MAX_ERROR_PAUSE_MS, interval * 2 ** failures);
+      pause = Math.min(MAX_ERROR_PAUSE_MS, Math.max(MIN_ERROR_PAUSE_MS, interval) * 2 ** failures);
       if (error instanceof RateLimitError) pause = Math.max(pause, (error.retryAfter ?? 1) * 1000);
     }
     for (const event of events) yield event;

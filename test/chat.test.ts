@@ -82,10 +82,10 @@ class FakeChat implements ChatSource {
 }
 
 /** The first `count` events of a watch, then it stops. */
-async function take(source: ChatSource, count: number, options: Parameters<typeof watchChat>[2] = {}): Promise<ChatEvent[]> {
+async function take(source: ChatSource, count: number, options: Parameters<typeof watchChat>[2] & { timeout?: number } = {}): Promise<ChatEvent[]> {
   const events: ChatEvent[] = [];
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error(`only ${events.length} of ${count} events came`)), 3000);
+  const timer = setTimeout(() => controller.abort(new Error(`only ${events.length} of ${count} events came`)), options.timeout ?? 3000);
   try {
     for await (const event of watchChat(source, STREAM, { interval: 1, signal: controller.signal, ...options })) {
       events.push(event);
@@ -182,16 +182,38 @@ describe('comments.watch', () => {
     expect(uuids(await take(chat, 1))).toEqual(['b']);
   });
 
-  it('starts from the newest again when the cursor comment is gone', async () => {
+  it('falls back to an earlier comment given when the cursor comment is gone', async () => {
+    const chat = new FakeChat();
+    chat.comments = [comment('a', 0, 0, 'youtube'), comment('b', 1, 1, 'twitch')];
+    chat.beforeRead = (read) => {
+      if (read === 2) chat.comments.push(comment('c', 2, 2, 'youtube'));
+      // The streamer disconnects Twitch: b and its platform's comments go.
+      if (read === 3) chat.comments = chat.comments.filter((row) => row.platform.type !== 'twitch');
+      if (read === 4) chat.comments.push(comment('d', 3, 3, 'youtube'));
+    };
+    expect(uuids(await take(chat, 2, { includeHistory: false }))).toEqual(['c', 'd']);
+  });
+
+  it('repeats nothing old when no earlier comment is left as a cursor', async () => {
+    const chat = new FakeChat();
+    // Comments of long ago, then x, the cursor.
+    chat.comments = [comment('old1', -600, -600), comment('old2', -500, -500), comment('x', 0, 0, 'twitch')];
+    chat.beforeRead = (read) => {
+      if (read === 2) chat.comments = [comment('old1', -600, -600), comment('old2', -500, -500), comment('y', 1, 1)];
+    };
+    expect(uuids(await take(chat, 1))).toEqual(['y']);
+  });
+
+  it('starts from the newest again when no comment given is left', async () => {
     const chat = new FakeChat();
     chat.comments = [comment('a', 0), comment('b', 1)];
     chat.beforeRead = (read) => {
-      // b went with its platform's connection; c came meanwhile.
-      if (read === 2) chat.comments = [comment('a', 0), comment('c', 5)];
+      // a and b went with their platform's connection; c came meanwhile.
+      if (read === 2) chat.comments = [comment('c', 5)];
     };
     expect(uuids(await take(chat, 1))).toEqual(['c']);
-    expect(chat.reads[1]).toMatchObject({ after: 'b' });
-    expect(chat.reads[2]!.after).toBeUndefined();
+    // b, then a as the fallback, then the newest.
+    expect(chat.reads.slice(1, 4).map((read) => read.after)).toEqual(['b', 'a', undefined]);
   });
 
   it('starts reading by `after` once an empty chat gets its first comment', async () => {
@@ -270,6 +292,17 @@ describe('comments.watch', () => {
     expect(uuids(await take(withoutDeletions, 1, { deletions: false }))).toEqual(['b']);
   });
 
+  it('gives a deletion whose write became visible late', async () => {
+    const chat = new FakeChat();
+    chat.comments = [comment('a', 0), comment('b', 1), comment('c', 2)];
+    chat.beforeRead = (read) => {
+      if (read === 2) chat.deleted.push({ uuid: 'b', deletedAt: at(10) });
+      // a's deletion, made at 9 s, became visible after b's, at 10 s, was read.
+      if (read === 3) chat.deleted.push({ uuid: 'a', deletedAt: at(9) });
+    };
+    expect(uuids(await take(chat, 2))).toEqual(['-b', '-a']);
+  });
+
   it('passes the platforms on to every read', async () => {
     const chat = new FakeChat();
     chat.beforeRead = (read) => {
@@ -289,7 +322,7 @@ describe('comments.watch', () => {
       if (read === 2) chat.failures.push(apiError(429, 'rate_limited'));
       if (read === 4) chat.comments.push(comment('b', 1));
     };
-    expect(uuids(await take(chat, 1, { onError: (error) => seen.push(error) }))).toEqual(['b']);
+    expect(uuids(await take(chat, 1, { onError: (error) => seen.push(error), timeout: 10_000 }))).toEqual(['b']);
     expect(seen.map((error) => error.constructor)).toEqual([ServerError, RateLimitError]);
   }, 20_000);
 

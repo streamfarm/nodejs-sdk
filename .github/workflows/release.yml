@@ -2,7 +2,8 @@
 # this workflow's OIDC token instead of a secret (set it up once on
 # npmjs.com → the package → Settings → Trusted publishing: GitHub Actions,
 # repository streamfarm/nodejs-sdk, workflow release.yml), and the package
-# gets a provenance statement.
+# gets a provenance statement. npm sets up a trusted publisher only for a
+# package that exists: publish the first version by hand (README, «Выпуск»).
 name: Release
 
 on:
@@ -36,4 +37,4 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run check:package
-      - run: npm publish
+      - run: npm publish --provenance

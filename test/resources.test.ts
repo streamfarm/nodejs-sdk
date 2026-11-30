@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { VERSION, WaitTimeoutError } from '../src/index.js';
-import { client, fakeFetch, json } from './helpers.js';
+import { PermissionError, VERSION, WaitTimeoutError } from '../src/index.js';
+import { apiError, client, fakeFetch, json } from './helpers.js';
 
 const S = '7f3c9a1e-2b4d-4e6f-8a0b-1c2d3e4f5a6b';
 const page = (uuids: string[], pageNo: number, pages: number) =>
@@ -33,6 +33,20 @@ describe('streams.waitUntilLive', () => {
     const { fetch, requests } = fakeFetch(json({ item: { uuid: S, live: false } }), json({ item: { uuid: S, live: true } }));
     await expect(client(fetch).streams.waitUntilLive(S, { interval: 1 })).resolves.toEqual({ uuid: S, live: true });
     expect(requests).toHaveLength(2);
+  });
+
+  it('looks again after no answer or a server error, and keeps to its timeout', async () => {
+    const { fetch, requests } = fakeFetch(
+      new TypeError('fetch failed'),
+      apiError(503, 'http_error'),
+      json({ item: { uuid: S, live: true } }),
+    );
+    await expect(client(fetch).streams.waitUntilLive(S, { interval: 1 })).resolves.toEqual({ uuid: S, live: true });
+    // One request a look: the wait does its own retrying.
+    expect(requests).toHaveLength(3);
+
+    const denied = fakeFetch(apiError(403, 'insufficient_scope'));
+    await expect(client(denied.fetch).streams.waitUntilLive(S, { interval: 1 })).rejects.toBeInstanceOf(PermissionError);
   });
 
   it('throws WaitTimeoutError when it is not live in time', async () => {

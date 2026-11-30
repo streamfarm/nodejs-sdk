@@ -2806,10 +2806,8 @@
                 "type": "object",
                 "properties": {
                   "durationSec": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
+                    "type": "integer",
+                    "nullable": true,
                     "minimum": 60,
                     "maximum": 1209600,
                     "description": "Тайм-аут на столько секунд (Goodgame округляет до минут); без поля или `null` — бан навсегда."

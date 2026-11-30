@@ -1,5 +1,6 @@
 import {
   ConnectionError,
+  NotFoundError,
   RateLimitError,
   ServerError,
   StreamFarmError,
@@ -67,6 +68,11 @@ export interface RequestSpec {
   query?: Record<string, QueryValue>;
   /** Sent as JSON; undefined: no body. */
   body?: unknown;
+  /**
+   * A DELETE answered with 204: a 404 on a retry after a try that got no
+   * answer means that try deleted it, so the call is done.
+   */
+  goneIsDone?: boolean;
 }
 
 // Methods whose request may be repeated after a failure without doing twice
@@ -80,7 +86,10 @@ const RETRYABLE_502 = new Set(['core_unavailable', 'platform_unavailable', 'stud
 /** The client's transport: one fetch per try, retries, timeouts and errors. */
 export class Transport {
   readonly baseUrl: string;
-  private readonly apiKey: string;
+  // A true private field: console.log, util.inspect and JSON.stringify of the
+  // client don't show it (a TypeScript `private` would be a plain property).
+  readonly #authorization: string;
+  readonly #apiKey: string;
   private readonly timeout: number;
   private readonly maxRetries: number;
   private readonly fetchImpl: (input: string, init: RequestInit) => Promise<Response>;
@@ -92,8 +101,11 @@ export class Transport {
     if (!apiKey) {
       throw new StreamFarmError('No API key: pass `apiKey` or set STREAMFARM_API_KEY');
     }
-    if (/\s/.test(apiKey)) throw new StreamFarmError('The API key has whitespace in it');
-    this.apiKey = apiKey;
+    // Printable ASCII only: anything else can't go into a header, and fetch
+    // would put the whole key into its error.
+    if (!/^[\x21-\x7e]+$/.test(apiKey)) throw new StreamFarmError('The API key must be printable ASCII without spaces: sf_…');
+    this.#apiKey = apiKey;
+    this.#authorization = `Bearer ${apiKey}`;
 
     const baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
     try {
@@ -112,16 +124,22 @@ export class Transport {
     // Called on its own, not as the transport's method: a browser's or a
     // Worker's fetch throws "Illegal invocation" with another `this`.
     this.fetchImpl = (input, init) => fetchImpl(input, init);
+    if (options.userAgent !== undefined && !/^[\x20-\x7e]*$/.test(options.userAgent)) {
+      throw new StreamFarmError('userAgent must be printable ASCII');
+    }
     this.userAgent = [`streamfarm-node/${VERSION}`, options.userAgent].filter(Boolean).join(' ');
     this.onResponse = options.onResponse;
   }
 
   async request<T>(spec: RequestSpec, options: RequestOptions = {}): Promise<T> {
     const maxRetries = nonNegative(options.maxRetries, this.maxRetries, 'maxRetries');
+    let unanswered = false;
     for (let attempt = 0; ; attempt++) {
       try {
         return await this.once<T>(spec, options, attempt);
       } catch (error) {
+        if (spec.goneIsDone && unanswered && error instanceof NotFoundError) return undefined as T;
+        unanswered ||= error instanceof ConnectionError;
         const wait = attempt < maxRetries ? retryDelay(error, spec.method, attempt) : null;
         if (wait === null) throw error;
         await sleep(wait, options.signal);
@@ -132,7 +150,7 @@ export class Transport {
   private async once<T>(spec: RequestSpec, options: RequestOptions, attempt: number): Promise<T> {
     const url = this.baseUrl + spec.path + queryString(spec.query);
     const headers: Record<string, string> = {
-      Authorization: `Bearer ${this.apiKey}`,
+      Authorization: this.#authorization,
       Accept: 'application/json',
       'User-Agent': this.userAgent,
     };
@@ -150,7 +168,7 @@ export class Transport {
       try {
         res = await this.fetchImpl(url, { method: spec.method, headers, body, signal: abort.signal });
       } catch (error) {
-        throw abort.failure(error, spec);
+        throw this.#redacted(abort.failure(error, spec));
       }
 
       const correlationId = res.headers.get('x-correlation-id');
@@ -159,7 +177,7 @@ export class Transport {
       try {
         text = await res.text();
       } catch (error) {
-        throw abort.failure(error, spec);
+        throw this.#redacted(abort.failure(error, spec));
       }
       this.report({
         method: spec.method, path: spec.path, status: res.status, attempt, durationMs: Date.now() - started, correlationId, rateLimit,
@@ -176,6 +194,14 @@ export class Transport {
     } finally {
       abort.dispose();
     }
+  }
+
+  /** An error of ours with the key taken out of its message, should a runtime's error have quoted it. */
+  #redacted(error: unknown): unknown {
+    if (error instanceof StreamFarmError && error.message.includes(this.#apiKey)) {
+      error.message = error.message.split(this.#apiKey).join('sf_…');
+    }
+    return error;
   }
 
   private report(info: ResponseInfo): void {
@@ -318,8 +344,13 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-/** A path segment from an id: required, and encoded (a studio participant's identity is free text). */
+/**
+ * A path segment from an id: required, and encoded (a studio participant's
+ * identity is free text). `.` and `..` are refused: URLs resolve them, so
+ * `ads.delete(streamId, '..')` would become a DELETE of the stream.
+ */
 export function segment(value: string, name: string): string {
   if (typeof value !== 'string' || value === '') throw new StreamFarmError(`${name} is required`);
+  if (value === '.' || value === '..') throw new StreamFarmError(`${name} can't be "${value}"`);
   return encodeURIComponent(value);
 }
