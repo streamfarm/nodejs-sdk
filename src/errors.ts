@@ -13,6 +13,7 @@ export type ErrorCode =
   | 'unauthorized'
   | 'insufficient_scope'
   | 'forbidden'
+  | 'account_blocked'
   | 'not_found'
   | 'conflict'
   | 'connection_required'

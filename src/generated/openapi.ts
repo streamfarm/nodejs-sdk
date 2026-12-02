@@ -856,6 +856,8 @@ export interface components {
             dvr: boolean;
             /** @description Заморожена: в аккаунте больше трансляций, чем позволяет тариф, и эфир в неё не начнётся (`stream_frozen`). `POST /streams/{streamId}/activate` сделает её активной вместо другой. */
             frozen: boolean;
+            /** @description Заблокирована администрацией StreamFarm: эфир в неё не начнётся, идущий прерывается. Снять блокировку можно только через поддержку. */
+            blocked: boolean;
             /** @description Энкодер сейчас передаёт поток. */
             live: boolean;
             /**
@@ -1915,6 +1917,7 @@ export interface operations {
                      *           "transcodeRequested": true,
                      *           "dvr": false,
                      *           "frozen": false,
+                     *           "blocked": false,
                      *           "live": true,
                      *           "source": "rtmp",
                      *           "createdAt": "2026-10-01T10:00:00.000Z",
@@ -2032,6 +2035,7 @@ export interface operations {
                      *         "transcodeRequested": true,
                      *         "dvr": false,
                      *         "frozen": false,
+                     *         "blocked": false,
                      *         "live": false,
                      *         "source": "rtmp",
                      *         "createdAt": "2026-10-01T10:00:00.000Z",
@@ -2113,6 +2117,7 @@ export interface operations {
                      *         "transcodeRequested": true,
                      *         "dvr": false,
                      *         "frozen": false,
+                     *         "blocked": false,
                      *         "live": true,
                      *         "source": "rtmp",
                      *         "createdAt": "2026-10-01T10:00:00.000Z",
@@ -2245,6 +2250,7 @@ export interface operations {
                      *         "transcodeRequested": true,
                      *         "dvr": false,
                      *         "frozen": false,
+                     *         "blocked": false,
                      *         "live": true,
                      *         "source": "rtmp",
                      *         "createdAt": "2026-10-01T10:00:00.000Z",
@@ -2326,6 +2332,7 @@ export interface operations {
                      *         "transcodeRequested": true,
                      *         "dvr": false,
                      *         "frozen": false,
+                     *         "blocked": false,
                      *         "live": true,
                      *         "source": "rtmp",
                      *         "createdAt": "2026-10-01T10:00:00.000Z",
