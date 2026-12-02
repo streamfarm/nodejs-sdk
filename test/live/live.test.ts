@@ -33,14 +33,17 @@ function expectSchema(name: string, value: unknown) {
   expect(valid ? [] : validate.errors).toEqual([]);
 }
 
-/** Runs `check` if the key has `scope`; with plan_limit (the tariff lacks it) the check passes as skipped. */
+/**
+ * Runs `check` if the key has `scope`; with plan_limit (the tariff lacks it)
+ * the check passes as skipped, and says so: it was not checked.
+ */
 async function withScope(key: ApiKeyInfo, scope: Scope, check: () => Promise<void>) {
   if (!key.scopes.includes(scope)) return;
   try {
     await check();
   } catch (error) {
-    if (error instanceof PermissionError && error.code === 'plan_limit') return;
-    throw error;
+    if (!(error instanceof PermissionError && error.code === 'plan_limit')) throw error;
+    console.warn(`Not checked (${scope}), the account's tariff: ${error.message}`);
   }
 }
 
@@ -117,12 +120,12 @@ describe.skipIf(!apiKey)('the live API', () => {
     it('gets a platform, switched off and on, moved and removed', async () => {
       if (!stream) return;
       await withScope(key, 'platforms:write', async () => {
-        const platform = await sf.platforms.add(stream!.uuid, { type: 'custom_1', server: 'rtmp://sdk-test.invalid/live', key: 'sdk-test-key' });
+        const platform = await sf.platforms.add(stream!.uuid, { type: 'custom_1', server: 'rtmp://example.com/live', key: 'sdk-test-key' });
         expectSchema('Platform', platform);
         expect((await sf.platforms.disable(stream!.uuid, platform.uuid)).enabled).toBe(false);
         expect((await sf.platforms.enable(stream!.uuid, platform.uuid)).enabled).toBe(true);
-        const moved = await sf.platforms.setDestination(stream!.uuid, platform.uuid, { server: 'rtmp://sdk-test.invalid/app', key: 'sdk-test-key-2' });
-        expect(moved.server).toBe('rtmp://sdk-test.invalid/app');
+        const moved = await sf.platforms.setDestination(stream!.uuid, platform.uuid, { server: 'rtmp://example.com/app', key: 'sdk-test-key-2' });
+        expect(moved.server).toBe('rtmp://example.com/app');
         if (key.scopes.includes('platforms:read')) {
           const platforms = await sf.platforms.list(stream!.uuid);
           expect(platforms.map((p) => p.uuid)).toContain(platform.uuid);
