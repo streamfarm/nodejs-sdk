@@ -822,6 +822,11 @@ export interface components {
             avatar: string | null;
             /** @description Для OK, Twitch и GoodGame: сохранены сервер и ключ. */
             streamKeySaved: boolean;
+            /**
+             * Format: date-time
+             * @description С этого времени соцсеть не продлевает токен доступа подключения (её сервер не отвечал или отвечал ошибкой): StreamFarm не может к ней обращаться — например, создать трансляцию. Токены сохраняются, и обычно следующее продление проходит; если нет — подключите соцсеть в кабинете заново. `null` — токен действует. Появляется, когда токен просрочен больше чем на 30 минут.
+             */
+            tokenExpiredSince: string | null;
         };
         Stream: {
             /** Format: uuid */
@@ -1861,7 +1866,8 @@ export interface operations {
                      *           "connected": true,
                      *           "name": "streamer",
                      *           "avatar": null,
-                     *           "streamKeySaved": true
+                     *           "streamKeySaved": true,
+                     *           "tokenExpiredSince": null
                      *         }
                      *       ]
                      *     }

@@ -1,6 +1,6 @@
 {
   "name": "@streamfarm/sdk",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Библиотека для публичного API StreamFarm: трансляции, площадки, реклама, чат и студия из Node.js",
   "license": "MIT",
   "author": "StreamFarm",

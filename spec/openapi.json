@@ -388,7 +388,8 @@
                       "connected": true,
                       "name": "streamer",
                       "avatar": null,
-                      "streamKeySaved": true
+                      "streamKeySaved": true,
+                      "tokenExpiredSince": null
                     }
                   ]
                 }
@@ -4673,6 +4674,12 @@
           "streamKeySaved": {
             "type": "boolean",
             "description": "Для OK, Twitch и GoodGame: сохранены сервер и ключ."
+          },
+          "tokenExpiredSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "С этого времени соцсеть не продлевает токен доступа подключения (её сервер не отвечал или отвечал ошибкой): StreamFarm не может к ней обращаться — например, создать трансляцию. Токены сохраняются, и обычно следующее продление проходит; если нет — подключите соцсеть в кабинете заново. `null` — токен действует. Появляется, когда токен просрочен больше чем на 30 минут."
           }
         },
         "required": [
@@ -4680,7 +4687,8 @@
           "connected",
           "name",
           "avatar",
-          "streamKeySaved"
+          "streamKeySaved",
+          "tokenExpiredSince"
         ],
         "additionalProperties": false
       },
