@@ -8,7 +8,7 @@
   интернет), уже подогнанные под тариф и площадки трансляции, с тем, что каждая отправляет, и нужной скоростью отдачи;
   `sf.streams.obsProfile(id, tier, { orientation, encoder, withKey, lang })` — файлы профиля ступени (`basic.ini`,
   `streamEncoder.json`, `service.json`) и имя папки: положите файлы в папку `folder` и импортируйте её в OBS
-  («Профиль» → «Импортировать профиль»). Право `streams:read`; с `withKey: true` — ещё `streams:credentials`.
+  («Профиль» → «Импорт…»). Право `streams:read`; с `withKey: true` — ещё `streams:credentials`.
   Типы `ObsProfile`, `ObsProfileFiles`, `ObsProfileFile`, `ObsProfileTier`, `ObsProfileOrientation`,
   `ObsProfileEncoder`.
 

@@ -1585,18 +1585,18 @@
           "Трансляции"
         ],
         "summary": "Готовый профиль OBS",
-        "description": "**Право:** `streams:read`\n\nФайлы профиля одной ступени — то, что OBS берёт из папки в «Профиль» → «Импортировать профиль». Сохраните `files` в папку с именем `folder` (OBS назовёт профиль по ней) и импортируйте её, затем выберите профиль в меню «Профиль». Сцены и источники профиль не трогает. В кабинете тот же профиль скачивается архивом .zip.\n\nС `withKey=true` в `service.json` кладётся ключ трансляции: нужно ещё право `streams:credentials` (иначе 403 `insufficient_scope`). С таким профилем можно вести эфир от имени владельца: храните файлы как пароль. Без ключа его вставляют в OBS: «Настройки» → «Трансляция».\n\nСтупени, которой нет в `GET /streams/{streamId}/obs-profiles` (её не даёт тариф), — 404. Кодировщика, который выбран, может не быть в OBS (нет такой видеокарты): тогда OBS покажет окно «Отсутствующие кодировщики» — возьмите `x264`.",
+        "description": "**Право:** `streams:read`\n\nФайлы профиля одной ступени — то, что OBS берёт из папки в «Профиль» → «Импорт…». Сохраните `files` в папку с именем `folder` (OBS назовёт профиль по ней) и импортируйте её, затем выберите профиль в меню «Профиль». Сцены и источники профиль не трогает. В кабинете тот же профиль скачивается архивом .zip.\n\nС `withKey=true` в `service.json` кладётся ключ трансляции: нужно ещё право `streams:credentials` (иначе 403 `insufficient_scope`). С таким профилем можно вести эфир от имени владельца: храните файлы как пароль. Без ключа его вставляют в OBS: «Настройки» → «Трансляция».\n\nСтупени, которой нет в `GET /streams/{streamId}/obs-profiles` (её не даёт тариф), — 404. Кодировщика, который выбран, может не быть в OBS (нет такой видеокарты): тогда OBS покажет окно «Отсутствующие кодировщики» — возьмите `x264`.",
         "x-required-scope": "streams:read",
         "x-codeSamples": [
           {
             "lang": "JavaScript",
             "label": "Node.js SDK",
-            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst profile = await sf.streams.obsProfile('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'medium', { encoder: 'x264', withKey: true });\n// Файлы — в папку profile.folder, затем в OBS: «Профиль» → «Импортировать профиль»\nfor (const file of profile.files) await writeFile(join(profile.folder, file.name), file.content);\n"
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst profile = await sf.streams.obsProfile('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'medium', { encoder: 'x264', withKey: true });\n// Файлы — в папку profile.folder, затем в OBS: «Профиль» → «Импорт…»\nfor (const file of profile.files) await writeFile(join(profile.folder, file.name), file.content);\n"
           },
           {
             "lang": "PHP",
             "label": "PHP SDK",
-            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$profile = $sf->streams->obsProfile('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'medium', encoder: 'x264', withKey: true);\n// Файлы — в папку $profile->folder, затем в OBS: «Профиль» → «Импортировать профиль»\nforeach ($profile->files as $file) file_put_contents(\"{$profile->folder}/{$file->name}\", $file->content);\n"
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$profile = $sf->streams->obsProfile('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'medium', encoder: 'x264', withKey: true);\n// Файлы — в папку $profile->folder, затем в OBS: «Профиль» → «Импорт…»\nforeach ($profile->files as $file) file_put_contents(\"{$profile->folder}/{$file->name}\", $file->content);\n"
           }
         ],
         "parameters": [
