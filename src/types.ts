@@ -18,6 +18,10 @@ export type Connection = Schemas['Connection'];
 export type Stream = Schemas['Stream'];
 export type StreamSession = Stream['session'];
 export type StreamStats = Stream['stats'];
+/** What the encoder publishes while live: codecs, frame size and rate, bitrates, the keyframe interval. */
+export type StreamInput = NonNullable<Stream['input']>;
+export type StreamInputVideo = NonNullable<StreamInput['video']>;
+export type StreamInputAudio = NonNullable<StreamInput['audio']>;
 /** What an encoder publishes with: RTMP, and WHIP where the region takes it. */
 export type Credentials = Schemas['Credentials'];
 export type Platform = Schemas['Platform'];

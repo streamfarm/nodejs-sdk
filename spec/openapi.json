@@ -532,6 +532,20 @@
                         "totalViewers": 51,
                         "speed": 1
                       },
+                      "input": {
+                        "video": {
+                          "codec": "h264",
+                          "width": 1280,
+                          "height": 720,
+                          "fps": 30,
+                          "bitrateKbps": 2852.5,
+                          "keyframeIntervalSec": 2
+                        },
+                        "audio": {
+                          "codec": "aac",
+                          "bitrateKbps": 160
+                        }
+                      },
                       "playerUrl": "https://player.streamfarm.ru/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                       "embedUrl": "https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                       "embedCode": "<iframe src=\"https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21\" width=\"640\" height=\"360\" allow=\"autoplay; fullscreen; picture-in-picture\" allowfullscreen frameborder=\"0\"></iframe>",
@@ -716,6 +730,7 @@
                       "totalViewers": 0,
                       "speed": 0
                     },
+                    "input": null,
                     "playerUrl": "https://player.streamfarm.ru/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                     "embedUrl": "https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                     "embedCode": "<iframe src=\"https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21\" width=\"640\" height=\"360\" allow=\"autoplay; fullscreen; picture-in-picture\" allowfullscreen frameborder=\"0\"></iframe>",
@@ -836,6 +851,20 @@
                       "viewers": 14,
                       "totalViewers": 51,
                       "speed": 1
+                    },
+                    "input": {
+                      "video": {
+                        "codec": "h264",
+                        "width": 1280,
+                        "height": 720,
+                        "fps": 30,
+                        "bitrateKbps": 2852.5,
+                        "keyframeIntervalSec": 2
+                      },
+                      "audio": {
+                        "codec": "aac",
+                        "bitrateKbps": 160
+                      }
                     },
                     "playerUrl": "https://player.streamfarm.ru/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                     "embedUrl": "https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
@@ -1020,6 +1049,20 @@
                       "totalViewers": 51,
                       "speed": 1
                     },
+                    "input": {
+                      "video": {
+                        "codec": "h264",
+                        "width": 1280,
+                        "height": 720,
+                        "fps": 30,
+                        "bitrateKbps": 2852.5,
+                        "keyframeIntervalSec": 2
+                      },
+                      "audio": {
+                        "codec": "aac",
+                        "bitrateKbps": 160
+                      }
+                    },
                     "playerUrl": "https://player.streamfarm.ru/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                     "embedUrl": "https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                     "embedCode": "<iframe src=\"https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21\" width=\"640\" height=\"360\" allow=\"autoplay; fullscreen; picture-in-picture\" allowfullscreen frameborder=\"0\"></iframe>",
@@ -1193,6 +1236,20 @@
                       "viewers": 14,
                       "totalViewers": 51,
                       "speed": 1
+                    },
+                    "input": {
+                      "video": {
+                        "codec": "h264",
+                        "width": 1280,
+                        "height": 720,
+                        "fps": 30,
+                        "bitrateKbps": 2852.5,
+                        "keyframeIntervalSec": 2
+                      },
+                      "audio": {
+                        "codec": "aac",
+                        "bitrateKbps": 160
+                      }
                     },
                     "playerUrl": "https://player.streamfarm.ru/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                     "embedUrl": "https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
@@ -4992,6 +5049,85 @@
             "additionalProperties": false,
             "description": "Показатели текущего эфира."
           },
+          "input": {
+            "type": "object",
+            "properties": {
+              "video": {
+                "type": "object",
+                "properties": {
+                  "codec": {
+                    "type": "string",
+                    "nullable": false,
+                    "description": "Кодек: `h264` — площадки принимают только его; `hevc`, `av1`, `vp9`… уходят на площадки только с перекодированием."
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "nullable": false,
+                    "description": "Ширина кадра, пикселей."
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "nullable": false,
+                    "description": "Высота кадра, пикселей."
+                  },
+                  "fps": {
+                    "type": "number",
+                    "description": "Кадров в секунду."
+                  },
+                  "bitrateKbps": {
+                    "type": "number",
+                    "description": "Битрейт видео, кбит/с."
+                  },
+                  "keyframeIntervalSec": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "Сколько секунд между ключевыми кадрами: оценка по счётчикам кадров с начала эфира, точность — полинтервала. Площадки ждут ключевой кадр раз в 2 с; у трансляции без перекодирования (`transcoding: false`) при интервале больше 2,5 с эфир на площадке может запускаться с ошибкой, зрители дольше ждут картинку, а после сбоя она дольше стоит. В OBS — «Интервал ключевых кадров» 2 (у «авто» — 250 кадров, 8 с при 30 к/с). Перекодированный поток получает свой ключевой кадр раз в 2 с, эфир из браузера — тоже. `null` — первые секунды эфира."
+                  }
+                },
+                "required": [
+                  "codec",
+                  "width",
+                  "height",
+                  "fps",
+                  "bitrateKbps",
+                  "keyframeIntervalSec"
+                ],
+                "additionalProperties": false,
+                "nullable": true,
+                "description": "Видео; `null` — энкодер не передаёт видео."
+              },
+              "audio": {
+                "type": "object",
+                "properties": {
+                  "codec": {
+                    "type": "string",
+                    "nullable": false,
+                    "description": "Кодек: `aac` — площадки и плеер принимают только его."
+                  },
+                  "bitrateKbps": {
+                    "type": "number",
+                    "description": "Битрейт звука, кбит/с."
+                  }
+                },
+                "required": [
+                  "codec",
+                  "bitrateKbps"
+                ],
+                "additionalProperties": false,
+                "nullable": true,
+                "description": "Звук; `null` — звук не приходит: энкодер его не передаёт или передаёт по RTMP в кодеке, который сервер отбрасывает (MP3, Opus)."
+              }
+            },
+            "required": [
+              "video",
+              "audio"
+            ],
+            "additionalProperties": false,
+            "nullable": true,
+            "description": "Что передаёт энкодер, по отчёту сервера во время эфира. Трансляция без перекодирования уходит на площадки и в плеер как есть, так по этим полям можно проверить настройки энкодера: H.264 и AAC, ключевой кадр раз в 2 с, до 1080p и 60 к/с. `null` — энкодер выключен или сервер ещё не прислал отчёт (первые секунды эфира)."
+          },
           "playerUrl": {
             "type": "string",
             "nullable": false,
@@ -5034,6 +5170,7 @@
           "lastLiveAt",
           "session",
           "stats",
+          "input",
           "playerUrl",
           "embedUrl",
           "embedCode",

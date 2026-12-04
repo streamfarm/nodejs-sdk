@@ -965,6 +965,31 @@ export interface components {
                 /** @description Скорость обработки относительно реального времени (1 — успевает). */
                 speed: number;
             };
+            /** @description Что передаёт энкодер, по отчёту сервера во время эфира. Трансляция без перекодирования уходит на площадки и в плеер как есть, так по этим полям можно проверить настройки энкодера: H.264 и AAC, ключевой кадр раз в 2 с, до 1080p и 60 к/с. `null` — энкодер выключен или сервер ещё не прислал отчёт (первые секунды эфира). */
+            input: {
+                /** @description Видео; `null` — энкодер не передаёт видео. */
+                video: {
+                    /** @description Кодек: `h264` — площадки принимают только его; `hevc`, `av1`, `vp9`… уходят на площадки только с перекодированием. */
+                    codec: string;
+                    /** @description Ширина кадра, пикселей. */
+                    width: number;
+                    /** @description Высота кадра, пикселей. */
+                    height: number;
+                    /** @description Кадров в секунду. */
+                    fps: number;
+                    /** @description Битрейт видео, кбит/с. */
+                    bitrateKbps: number;
+                    /** @description Сколько секунд между ключевыми кадрами: оценка по счётчикам кадров с начала эфира, точность — полинтервала. Площадки ждут ключевой кадр раз в 2 с; у трансляции без перекодирования (`transcoding: false`) при интервале больше 2,5 с эфир на площадке может запускаться с ошибкой, зрители дольше ждут картинку, а после сбоя она дольше стоит. В OBS — «Интервал ключевых кадров» 2 (у «авто» — 250 кадров, 8 с при 30 к/с). Перекодированный поток получает свой ключевой кадр раз в 2 с, эфир из браузера — тоже. `null` — первые секунды эфира. */
+                    keyframeIntervalSec: number | null;
+                } | null;
+                /** @description Звук; `null` — звук не приходит: энкодер его не передаёт или передаёт по RTMP в кодеке, который сервер отбрасывает (MP3, Opus). */
+                audio: {
+                    /** @description Кодек: `aac` — площадки и плеер принимают только его. */
+                    codec: string;
+                    /** @description Битрейт звука, кбит/с. */
+                    bitrateKbps: number;
+                } | null;
+            } | null;
             /** @description Страница плеера StreamFarm. */
             playerUrl: string;
             /** @description Плеер без страницы вокруг: видео на весь фрейм, для `<iframe>` на вашем сайте. В эфире и на заставке ведёт себя так же, как страница плеера. */
@@ -1950,6 +1975,20 @@ export interface operations {
                      *             "totalViewers": 51,
                      *             "speed": 1
                      *           },
+                     *           "input": {
+                     *             "video": {
+                     *               "codec": "h264",
+                     *               "width": 1280,
+                     *               "height": 720,
+                     *               "fps": 30,
+                     *               "bitrateKbps": 2852.5,
+                     *               "keyframeIntervalSec": 2
+                     *             },
+                     *             "audio": {
+                     *               "codec": "aac",
+                     *               "bitrateKbps": 160
+                     *             }
+                     *           },
                      *           "playerUrl": "https://player.streamfarm.ru/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                      *           "embedUrl": "https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                      *           "embedCode": "<iframe src=\"https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21\" width=\"640\" height=\"360\" allow=\"autoplay; fullscreen; picture-in-picture\" allowfullscreen frameborder=\"0\"></iframe>",
@@ -2068,6 +2107,7 @@ export interface operations {
                      *           "totalViewers": 0,
                      *           "speed": 0
                      *         },
+                     *         "input": null,
                      *         "playerUrl": "https://player.streamfarm.ru/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                      *         "embedUrl": "https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                      *         "embedCode": "<iframe src=\"https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21\" width=\"640\" height=\"360\" allow=\"autoplay; fullscreen; picture-in-picture\" allowfullscreen frameborder=\"0\"></iframe>",
@@ -2149,6 +2189,20 @@ export interface operations {
                      *           "viewers": 14,
                      *           "totalViewers": 51,
                      *           "speed": 1
+                     *         },
+                     *         "input": {
+                     *           "video": {
+                     *             "codec": "h264",
+                     *             "width": 1280,
+                     *             "height": 720,
+                     *             "fps": 30,
+                     *             "bitrateKbps": 2852.5,
+                     *             "keyframeIntervalSec": 2
+                     *           },
+                     *           "audio": {
+                     *             "codec": "aac",
+                     *             "bitrateKbps": 160
+                     *           }
                      *         },
                      *         "playerUrl": "https://player.streamfarm.ru/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                      *         "embedUrl": "https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
@@ -2283,6 +2337,20 @@ export interface operations {
                      *           "totalViewers": 51,
                      *           "speed": 1
                      *         },
+                     *         "input": {
+                     *           "video": {
+                     *             "codec": "h264",
+                     *             "width": 1280,
+                     *             "height": 720,
+                     *             "fps": 30,
+                     *             "bitrateKbps": 2852.5,
+                     *             "keyframeIntervalSec": 2
+                     *           },
+                     *           "audio": {
+                     *             "codec": "aac",
+                     *             "bitrateKbps": 160
+                     *           }
+                     *         },
                      *         "playerUrl": "https://player.streamfarm.ru/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                      *         "embedUrl": "https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                      *         "embedCode": "<iframe src=\"https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21\" width=\"640\" height=\"360\" allow=\"autoplay; fullscreen; picture-in-picture\" allowfullscreen frameborder=\"0\"></iframe>",
@@ -2364,6 +2432,20 @@ export interface operations {
                      *           "viewers": 14,
                      *           "totalViewers": 51,
                      *           "speed": 1
+                     *         },
+                     *         "input": {
+                     *           "video": {
+                     *             "codec": "h264",
+                     *             "width": 1280,
+                     *             "height": 720,
+                     *             "fps": 30,
+                     *             "bitrateKbps": 2852.5,
+                     *             "keyframeIntervalSec": 2
+                     *           },
+                     *           "audio": {
+                     *             "codec": "aac",
+                     *             "bitrateKbps": 160
+                     *           }
                      *         },
                      *         "playerUrl": "https://player.streamfarm.ru/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
                      *         "embedUrl": "https://player.streamfarm.ru/embed/3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21",
