@@ -67,6 +67,16 @@ export class Streams extends Resource {
   }
 
   /**
+   * «Сменить ключ»: a new key for a stream whose key got out, returned as
+   * credentials() gives it (`streams:credentials` and `streams:write`). The
+   * old key stops working at once and a broadcast on air with it stops; the
+   * server, WHIP address and player stay the same.
+   */
+  async regenerateCredentials(streamId: string, options?: RequestOptions): Promise<Credentials> {
+    return this.item({ method: 'POST', path: `/streams/${segment(streamId, 'streamId')}/credentials/regenerate` }, options);
+  }
+
+  /**
    * Waits until the encoder publishes to the stream (`live`) and returns
    * it; WaitTimeoutError if it doesn't in time (`streams:read`). No answer,
    * a server error or the request limit don't end the wait: it looks again.

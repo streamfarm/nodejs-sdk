@@ -43,6 +43,7 @@ const CALLS: Record<string, Call[]> = {
   deleteStreamsByStreamId: [(sf) => sf.streams.delete(S)],
   postStreamsByStreamIdActivate: [(sf) => sf.streams.activate(S)],
   getStreamsByStreamIdCredentials: [(sf) => sf.streams.credentials(S)],
+  postStreamsByStreamIdCredentialsRegenerate: [(sf) => sf.streams.regenerateCredentials(S)],
   getStreamsByStreamIdPlatforms: [(sf) => sf.platforms.list(S)],
   postStreamsByStreamIdPlatforms: [(sf, body) => sf.platforms.add(S, body)],
   putStreamsByStreamIdPlatformsByPlatformIdDestination: [(sf, body) => sf.platforms.setDestination(S, P, body)],

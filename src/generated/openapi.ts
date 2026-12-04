@@ -183,6 +183,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/streams/{streamId}/credentials/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Сменить ключ
+         * @description **Права:** `streams:credentials` и `streams:write`
+         *
+         *     Новый ключ трансляции — если старый попал не в те руки. Старый ключ (и `whip.bearerToken`) сразу перестаёт работать: энкодер с ним больше не выйдет в эфир, а идущий эфир прерывается. Меняется только часть ключа после `/`; сервер, адрес WHIP, плеер и код для сайта остаются прежними.
+         *
+         *     Ответ — новые адрес и ключ, как в `GET /streams/{streamId}/credentials`: вставьте их в энкодер.
+         */
+        post: operations["postStreamsByStreamIdCredentialsRegenerate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/streams/{streamId}/platforms": {
         parameters: {
             query?: never;
@@ -2496,6 +2520,51 @@ export interface operations {
                      *         "whip": {
                      *           "url": "https://msk1.streamfarm.ru/whip/live/streamfarm_8k2j4h6g",
                      *           "bearerToken": "x7c9v2b4n6m8"
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        item: components["schemas"]["Credentials"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    postStreamsByStreamIdCredentialsRegenerate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id трансляции. */
+                streamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Готово. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "item": {
+                     *         "rtmp": {
+                     *           "server": "rtmp://msk1.streamfarm.ru/live",
+                     *           "key": "streamfarm_8k2j4h6g/p3q5r7s9t1u2w4y6",
+                     *           "url": "rtmp://msk1.streamfarm.ru/live/streamfarm_8k2j4h6g/p3q5r7s9t1u2w4y6"
+                     *         },
+                     *         "whip": {
+                     *           "url": "https://msk1.streamfarm.ru/whip/live/streamfarm_8k2j4h6g",
+                     *           "bearerToken": "p3q5r7s9t1u2w4y6"
                      *         }
                      *       }
                      *     }

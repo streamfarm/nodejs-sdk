@@ -114,6 +114,12 @@ describe.skipIf(!apiKey)('the live API', () => {
         const credentials = await sf.streams.credentials(stream!.uuid);
         expectSchema('Credentials', credentials);
         expect(credentials.rtmp.url).toMatch(/^rtmp:\/\//);
+        // A new key for the test's own stream: the same server and first half, another secret.
+        const renewed = await sf.streams.regenerateCredentials(stream!.uuid);
+        expectSchema('Credentials', renewed);
+        expect(renewed.rtmp.server).toBe(credentials.rtmp.server);
+        expect(renewed.rtmp.key).not.toBe(credentials.rtmp.key);
+        expect(renewed.rtmp.key.split('/')[0]).toBe(credentials.rtmp.key.split('/')[0]);
       });
     });
 
