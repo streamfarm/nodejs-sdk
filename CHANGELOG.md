@@ -2,6 +2,16 @@
 
 Версии — по [SemVer](https://semver.org/lang/ru/), свои у библиотеки, не связаны с версиями StreamFarm.
 
+## 1.5.0 — 2026-12-04
+
+- Готовый профиль OBS: `sf.streams.obsProfiles(id, { orientation })` — ступени (медленный, средний, быстрый
+  интернет), уже подогнанные под тариф и площадки трансляции, с тем, что каждая отправляет, и нужной скоростью отдачи;
+  `sf.streams.obsProfile(id, tier, { orientation, encoder, withKey, lang })` — файлы профиля ступени (`basic.ini`,
+  `streamEncoder.json`, `service.json`) и имя папки: положите файлы в папку `folder` и импортируйте её в OBS
+  («Профиль» → «Импортировать профиль»). Право `streams:read`; с `withKey: true` — ещё `streams:credentials`.
+  Типы `ObsProfile`, `ObsProfileFiles`, `ObsProfileFile`, `ObsProfileTier`, `ObsProfileOrientation`,
+  `ObsProfileEncoder`.
+
 ## 1.4.0 — 2026-12-04
 
 - `sf.streams.regenerateCredentials(id)` — сменить ключ трансляции, если старый попал к чужим (права

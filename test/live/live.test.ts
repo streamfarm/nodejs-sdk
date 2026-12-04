@@ -120,6 +120,16 @@ describe.skipIf(!apiKey)('the live API', () => {
         expect(renewed.rtmp.server).toBe(credentials.rtmp.server);
         expect(renewed.rtmp.key).not.toBe(credentials.rtmp.key);
         expect(renewed.rtmp.key.split('/')[0]).toBe(credentials.rtmp.key.split('/')[0]);
+        // The ready-made OBS profile carries that key only when asked for.
+        const tiers = await sf.streams.obsProfiles(stream!.uuid);
+        expect(tiers.length).toBeGreaterThan(0);
+        for (const tier of tiers) expectSchema('ObsProfile', tier);
+        const profile = await sf.streams.obsProfile(stream!.uuid, tiers[0]!.tier, { withKey: true });
+        expectSchema('ObsProfileFiles', profile);
+        const service = JSON.parse(profile.files.find((file) => file.name === 'service.json')!.content) as { settings: { key: string } };
+        expect(service.settings.key).toBe(renewed.rtmp.key);
+        const keyless = await sf.streams.obsProfile(stream!.uuid, tiers[0]!.tier);
+        expect(keyless.files.find((file) => file.name === 'service.json')!.content).not.toContain(renewed.rtmp.key);
       });
     });
 

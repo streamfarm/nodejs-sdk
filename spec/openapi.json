@@ -1453,6 +1453,301 @@
         }
       }
     },
+    "/streams/{streamId}/obs-profiles": {
+      "get": {
+        "operationId": "getStreamsByStreamIdObsProfiles",
+        "tags": [
+          "Трансляции"
+        ],
+        "summary": "Готовые профили OBS",
+        "description": "**Право:** `streams:read`\n\nСтупени готового профиля OBS для трансляции: что каждая отправляет и какая скорость отдачи интернета ей нужна. Профиль ставит в OBS всё сразу: сервер и ключ, расширенный режим вывода, кодировщик, CBR, битрейт, ключевой кадр раз в 2 с, звук AAC 160 кбит/с 48 кГц и разрешение — то, на чём чаще всего не выходит первый эфир.\n\nСтупени уже подогнаны под тариф аккаунта и площадки трансляции (если поток может уйти на Twitch без перекодирования — не выше 6000 кбит/с). Ступень, которая совпала бы с более медленной, не приходит. Файлы ступени — `GET /streams/{streamId}/obs-profiles/{tier}`.",
+        "x-required-scope": "streams:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst tiers = await sf.streams.obsProfiles('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', { orientation: 'horizontal' });\n// tiers[0].videoKbps, tiers[0].uploadMbps\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$tiers = $sf->streams->obsProfiles('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', orientation: 'horizontal');\n// $tiers[0]->videoKbps, $tiers[0]->uploadMbps\n"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "streamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id трансляции."
+          },
+          {
+            "name": "orientation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "horizontal",
+                "vertical"
+              ],
+              "default": "horizontal"
+            },
+            "description": "`vertical` — вертикальные профили для TikTok и Likee."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Готово.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ObsProfile"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "items": [
+                    {
+                      "tier": "slow",
+                      "orientation": "horizontal",
+                      "width": 1280,
+                      "height": 720,
+                      "fps": 30,
+                      "videoKbps": 3000,
+                      "audioKbps": 160,
+                      "keyframeSeconds": 2,
+                      "uploadMbps": 5
+                    },
+                    {
+                      "tier": "medium",
+                      "orientation": "horizontal",
+                      "width": 1920,
+                      "height": 1080,
+                      "fps": 30,
+                      "videoKbps": 6000,
+                      "audioKbps": 160,
+                      "keyframeSeconds": 2,
+                      "uploadMbps": 10
+                    },
+                    {
+                      "tier": "fast",
+                      "orientation": "horizontal",
+                      "width": 1920,
+                      "height": 1080,
+                      "fps": 60,
+                      "videoKbps": 7000,
+                      "audioKbps": 160,
+                      "keyframeSeconds": 2,
+                      "uploadMbps": 11
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/streams/{streamId}/obs-profiles/{tier}": {
+      "get": {
+        "operationId": "getStreamsByStreamIdObsProfilesByTier",
+        "tags": [
+          "Трансляции"
+        ],
+        "summary": "Готовый профиль OBS",
+        "description": "**Право:** `streams:read`\n\nФайлы профиля одной ступени — то, что OBS берёт из папки в «Профиль» → «Импортировать профиль». Сохраните `files` в папку с именем `folder` (OBS назовёт профиль по ней) и импортируйте её, затем выберите профиль в меню «Профиль». Сцены и источники профиль не трогает. В кабинете тот же профиль скачивается архивом .zip.\n\nС `withKey=true` в `service.json` кладётся ключ трансляции: нужно ещё право `streams:credentials` (иначе 403 `insufficient_scope`). С таким профилем можно вести эфир от имени владельца: храните файлы как пароль. Без ключа его вставляют в OBS: «Настройки» → «Трансляция».\n\nСтупени, которой нет в `GET /streams/{streamId}/obs-profiles` (её не даёт тариф), — 404. Кодировщика, который выбран, может не быть в OBS (нет такой видеокарты): тогда OBS покажет окно «Отсутствующие кодировщики» — возьмите `x264`.",
+        "x-required-scope": "streams:read",
+        "x-codeSamples": [
+          {
+            "lang": "JavaScript",
+            "label": "Node.js SDK",
+            "source": "import { StreamFarm } from '@streamfarm/sdk';\n\nconst sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\nconst profile = await sf.streams.obsProfile('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'medium', { encoder: 'x264', withKey: true });\n// Файлы — в папку profile.folder, затем в OBS: «Профиль» → «Импортировать профиль»\nfor (const file of profile.files) await writeFile(join(profile.folder, file.name), file.content);\n"
+          },
+          {
+            "lang": "PHP",
+            "label": "PHP SDK",
+            "source": "use StreamFarm\\StreamFarm;\n\n$sf = new StreamFarm(); // ключ — из STREAMFARM_API_KEY\n$profile = $sf->streams->obsProfile('3f6c1e1a-8a3b-4f43-9a52-0c0b6a5e7d21', 'medium', encoder: 'x264', withKey: true);\n// Файлы — в папку $profile->folder, затем в OBS: «Профиль» → «Импортировать профиль»\nforeach ($profile->files as $file) file_put_contents(\"{$profile->folder}/{$file->name}\", $file->content);\n"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "streamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id трансляции."
+          },
+          {
+            "name": "tier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "slow",
+                "medium",
+                "fast"
+              ]
+            },
+            "description": "Ступень готового профиля OBS: `slow`, `medium` или `fast`."
+          },
+          {
+            "name": "orientation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "horizontal",
+                "vertical"
+              ],
+              "default": "horizontal"
+            },
+            "description": "`vertical` — вертикальный профиль для TikTok и Likee: холст 1080×1920."
+          },
+          {
+            "name": "encoder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "x264",
+                "nvidia",
+                "amd",
+                "intel",
+                "apple"
+              ],
+              "default": "x264"
+            },
+            "description": "`x264` — процессор, подходит всем; `nvidia` — видеокарта NVIDIA (OBS 31+); `amd`, `intel` — видеокарты AMD и Intel; `apple` — Mac."
+          },
+          {
+            "name": "withKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Положить в профиль ключ трансляции. Нужно право `streams:credentials`."
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ru",
+                "en"
+              ],
+              "default": "ru"
+            },
+            "description": "Язык имени папки (`folder`)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Готово.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/ObsProfileFiles"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "item": {
+                    "tier": "medium",
+                    "orientation": "horizontal",
+                    "width": 1920,
+                    "height": 1080,
+                    "fps": 30,
+                    "videoKbps": 6000,
+                    "audioKbps": 160,
+                    "keyframeSeconds": 2,
+                    "uploadMbps": 10,
+                    "encoder": "x264",
+                    "withKey": true,
+                    "folder": "StreamFarm 1080p30 — Вечерний стрим",
+                    "files": [
+                      {
+                        "name": "basic.ini",
+                        "content": "[Output]\nMode=Advanced\n\n[AdvOut]\nEncoder=obs_x264\nTrackIndex=1\nTrack1Bitrate=160\n\n[Video]\nOutputCX=1920\nOutputCY=1080\nFPSType=0\nFPSCommon=30\nColorFormat=NV12\nColorSpace=709\nColorRange=Partial\n\n[Audio]\nSampleRate=48000\nChannelSetup=Stereo\n"
+                      },
+                      {
+                        "name": "streamEncoder.json",
+                        "content": "{\"rate_control\":\"CBR\",\"bitrate\":6000,\"keyint_sec\":2,\"preset\":\"veryfast\",\"profile\":\"high\"}\n"
+                      },
+                      {
+                        "name": "service.json",
+                        "content": "{\"type\":\"rtmp_custom\",\"settings\":{\"server\":\"rtmp://msk1.streamfarm.ru/live\",\"key\":\"streamfarm_8k2j4h6g/x7c9v2b4n6m8\",\"use_auth\":false,\"bwtest\":false}}\n"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/streams/{streamId}/platforms": {
       "get": {
         "operationId": "getStreamsByStreamIdPlatforms",
@@ -5323,6 +5618,208 @@
           "whip"
         ],
         "additionalProperties": false
+      },
+      "ObsProfile": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": [
+              "slow",
+              "medium",
+              "fast"
+            ],
+            "description": "Ступень по скорости отдачи интернета: `slow` — медленный, `medium` — средний, `fast` — быстрый."
+          },
+          "orientation": {
+            "type": "string",
+            "enum": [
+              "horizontal",
+              "vertical"
+            ],
+            "description": "Картинка: `horizontal` — горизонтальная, `vertical` — вертикальная для TikTok и Likee (холст 1080×1920)."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Ширина картинки, пикселей."
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Высота картинки, пикселей."
+          },
+          "fps": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Кадров в секунду."
+          },
+          "videoKbps": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Битрейт видео, кбит/с, постоянный (CBR)."
+          },
+          "audioKbps": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Битрейт звука AAC, кбит/с (48 кГц, стерео)."
+          },
+          "keyframeSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Ключевой кадр раз в столько секунд."
+          },
+          "uploadMbps": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Какая скорость отдачи интернета нужна ступени, Мбит/с, с запасом."
+          }
+        },
+        "required": [
+          "tier",
+          "orientation",
+          "width",
+          "height",
+          "fps",
+          "videoKbps",
+          "audioKbps",
+          "keyframeSeconds",
+          "uploadMbps"
+        ],
+        "additionalProperties": false,
+        "description": "Ступень готового профиля OBS, подогнанная под тариф аккаунта и площадки трансляции."
+      },
+      "ObsProfileFiles": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": [
+              "slow",
+              "medium",
+              "fast"
+            ],
+            "description": "Ступень по скорости отдачи интернета: `slow` — медленный, `medium` — средний, `fast` — быстрый."
+          },
+          "orientation": {
+            "type": "string",
+            "enum": [
+              "horizontal",
+              "vertical"
+            ],
+            "description": "Картинка: `horizontal` — горизонтальная, `vertical` — вертикальная для TikTok и Likee (холст 1080×1920)."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Ширина картинки, пикселей."
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Высота картинки, пикселей."
+          },
+          "fps": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Кадров в секунду."
+          },
+          "videoKbps": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Битрейт видео, кбит/с, постоянный (CBR)."
+          },
+          "audioKbps": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Битрейт звука AAC, кбит/с (48 кГц, стерео)."
+          },
+          "keyframeSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Ключевой кадр раз в столько секунд."
+          },
+          "uploadMbps": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": false,
+            "description": "Какая скорость отдачи интернета нужна ступени, Мбит/с, с запасом."
+          },
+          "encoder": {
+            "type": "string",
+            "enum": [
+              "x264",
+              "nvidia",
+              "amd",
+              "intel",
+              "apple"
+            ],
+            "description": "Кодировщик видео в профиле: `x264` — процессор, `nvidia`, `amd`, `intel` — видеокарта, `apple` — Mac."
+          },
+          "withKey": {
+            "type": "boolean",
+            "description": "В `service.json` лежит ключ трансляции."
+          },
+          "folder": {
+            "type": "string",
+            "nullable": false,
+            "description": "Имя папки для файлов: OBS называет профиль по ней. Без символов, которые не принимает Windows."
+          },
+          "files": {
+            "type": "array",
+            "description": "Файлы профиля: `basic.ini`, `streamEncoder.json`, `service.json`. Положите их в папку `folder` и импортируйте её в OBS.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "nullable": false,
+                  "description": "Имя файла."
+                },
+                "content": {
+                  "type": "string",
+                  "nullable": false,
+                  "description": "Содержимое, текст UTF-8."
+                }
+              },
+              "required": [
+                "name",
+                "content"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "tier",
+          "orientation",
+          "width",
+          "height",
+          "fps",
+          "videoKbps",
+          "audioKbps",
+          "keyframeSeconds",
+          "uploadMbps",
+          "encoder",
+          "withKey",
+          "folder",
+          "files"
+        ],
+        "additionalProperties": false,
+        "description": "Готовый профиль OBS одной ступени с файлами."
       },
       "Platform": {
         "type": "object",

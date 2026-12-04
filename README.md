@@ -100,6 +100,8 @@ const sf = new StreamFarm({
 | `sf.streams.delete(id)` | Удалить, остановив эфир | `streams:write` |
 | `sf.streams.activate(id)` | Сделать активной трансляцию, замороженную сверх тарифа | `streams:write` |
 | `sf.streams.credentials(id)` | Сервер и ключ для энкодера (RTMP и WHIP) | `streams:credentials` |
+| `sf.streams.obsProfiles(id, { orientation })` | Ступени готового профиля OBS, подогнанные под тариф и площадки: что отправляет каждая и какая нужна скорость отдачи | `streams:read` |
+| `sf.streams.obsProfile(id, tier, { orientation, encoder, withKey, lang })` | Файлы готового профиля OBS одной ступени: положить в папку `folder` и импортировать в OBS | `streams:read`, с ключом — ещё `streams:credentials` |
 | `sf.streams.regenerateCredentials(id)` | Сменить ключ, если старый попал к чужим: старый сразу перестаёт работать, идущий эфир прерывается; ответ — новые сервер и ключ | `streams:credentials` и `streams:write` |
 | `sf.streams.waitUntilLive(id, { timeout, interval })` | Дождаться эфира | `streams:read` |
 | `sf.platforms.list(streamId)` | Площадки трансляции и их состояние, без ключей | `platforms:read` |

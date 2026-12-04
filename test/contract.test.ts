@@ -26,7 +26,7 @@ const P = '9d2e5b70-4c1f-4e8a-a3d6-7f0b2c9e1a58';
 const A = '3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 const C = 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f';
 const I = 'e4b7a912-3c5d-4f6e-8a1b-9c0d2e3f4a5b';
-const PARAMS: Record<string, string> = { streamId: S, platformId: P, adId: A, commentId: C, inviteId: I, identity: 'guest a/1' };
+const PARAMS: Record<string, string> = { streamId: S, platformId: P, adId: A, commentId: C, inviteId: I, identity: 'guest a/1', tier: 'medium' };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Call = (sf: StreamFarm, body: any) => Promise<unknown>;
@@ -44,6 +44,11 @@ const CALLS: Record<string, Call[]> = {
   postStreamsByStreamIdActivate: [(sf) => sf.streams.activate(S)],
   getStreamsByStreamIdCredentials: [(sf) => sf.streams.credentials(S)],
   postStreamsByStreamIdCredentialsRegenerate: [(sf) => sf.streams.regenerateCredentials(S)],
+  getStreamsByStreamIdObsProfiles: [(sf) => sf.streams.obsProfiles(S), (sf) => sf.streams.obsProfiles(S, { orientation: 'vertical' })],
+  getStreamsByStreamIdObsProfilesByTier: [
+    (sf) => sf.streams.obsProfile(S, 'medium'),
+    (sf) => sf.streams.obsProfile(S, 'medium', { orientation: 'vertical', encoder: 'nvidia', withKey: true, lang: 'en' }),
+  ],
   getStreamsByStreamIdPlatforms: [(sf) => sf.platforms.list(S)],
   postStreamsByStreamIdPlatforms: [(sf, body) => sf.platforms.add(S, body)],
   putStreamsByStreamIdPlatformsByPlatformIdDestination: [(sf, body) => sf.platforms.setDestination(S, P, body)],

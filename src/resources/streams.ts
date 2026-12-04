@@ -3,6 +3,11 @@ import { segment, sleep, type RequestOptions } from '../http.js';
 import { paginate } from '../pagination.js';
 import type {
   Credentials,
+  ObsProfile,
+  ObsProfileFiles,
+  ObsProfileListParams,
+  ObsProfileParams,
+  ObsProfileTier,
   Page,
   Stream,
   StreamCreateParams,
@@ -74,6 +79,29 @@ export class Streams extends Resource {
    */
   async regenerateCredentials(streamId: string, options?: RequestOptions): Promise<Credentials> {
     return this.item({ method: 'POST', path: `/streams/${segment(streamId, 'streamId')}/credentials/regenerate` }, options);
+  }
+
+  /**
+   * The ready-made OBS profile's tiers for the stream: what each sends and
+   * the upload speed it needs, already fitted to the account's tariff and the
+   * stream's platforms (`streams:read`). A tier equal to a slower one is left out.
+   */
+  async obsProfiles(streamId: string, params: ObsProfileListParams = {}, options?: RequestOptions): Promise<ObsProfile[]> {
+    return this.items({ method: 'GET', path: `/streams/${segment(streamId, 'streamId')}/obs-profiles`, query: { orientation: params.orientation } }, options);
+  }
+
+  /**
+   * A tier's ready-made OBS profile with its files: write `files` into a
+   * folder named `folder` and import that folder in OBS («Profile» →
+   * «Import»). `streams:read`; with `withKey: true` also
+   * `streams:credentials`. A tier obsProfiles() doesn't list is a NotFoundError.
+   */
+  async obsProfile(streamId: string, tier: ObsProfileTier, params: ObsProfileParams = {}, options?: RequestOptions): Promise<ObsProfileFiles> {
+    const { orientation, encoder, withKey, lang } = params;
+    return this.item(
+      { method: 'GET', path: `/streams/${segment(streamId, 'streamId')}/obs-profiles/${segment(tier, 'tier')}`, query: { orientation, encoder, withKey, lang } },
+      options,
+    );
   }
 
   /**

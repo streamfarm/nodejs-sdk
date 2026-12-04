@@ -24,6 +24,17 @@ export type StreamInputVideo = NonNullable<StreamInput['video']>;
 export type StreamInputAudio = NonNullable<StreamInput['audio']>;
 /** What an encoder publishes with: RTMP, and WHIP where the region takes it. */
 export type Credentials = Schemas['Credentials'];
+/** A tier of the stream's ready-made OBS profile: what it sends and the upload speed it needs. */
+export type ObsProfile = Schemas['ObsProfile'];
+/** A tier's ready-made OBS profile with its files: put them in a folder named `folder` and import it in OBS. */
+export type ObsProfileFiles = Schemas['ObsProfileFiles'];
+export type ObsProfileFile = ObsProfileFiles['files'][number];
+/** `slow`, `medium` or `fast`, by the streamer's upload speed. */
+export type ObsProfileTier = ObsProfile['tier'];
+/** `horizontal`, or `vertical` for TikTok and Likee (canvas 1080×1920). */
+export type ObsProfileOrientation = ObsProfile['orientation'];
+/** The video encoder: `x264` (the CPU, works everywhere), `nvidia`, `amd`, `intel` (a GPU) or `apple` (a Mac). */
+export type ObsProfileEncoder = ObsProfileFiles['encoder'];
 export type Platform = Schemas['Platform'];
 export type Ad = Schemas['Ad'];
 /** The ad overlay of a live, transcoded stream. */
@@ -78,6 +89,22 @@ export interface PageParams {
 export interface StreamListParams extends PageParams {
   /** By name. */
   search?: string;
+}
+
+export interface ObsProfileListParams {
+  /** `horizontal` by default. */
+  orientation?: ObsProfileOrientation;
+}
+
+export interface ObsProfileParams {
+  /** `horizontal` by default. */
+  orientation?: ObsProfileOrientation;
+  /** `x264` by default. OBS without that encoder shows «Missing Encoders»: x264 is there everywhere. */
+  encoder?: ObsProfileEncoder;
+  /** Put the stream's key into service.json; wants `streams:credentials` too. Off by default. */
+  withKey?: boolean;
+  /** The folder name's language; `ru` by default. */
+  lang?: 'ru' | 'en';
 }
 
 export interface CommentListParams {
